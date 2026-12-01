@@ -1,16 +1,30 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { useExplorer } from '@/state/explorer';
 import { useObjectDetail, useAllObjects } from '@/data/queries';
 import { EvidenceBadge } from '@/components/ui/Badge';
 import { formatMpc, formatMassMsun } from '@/lib/format';
-import { Pin, Focus, GitCompare, ExternalLink, HelpCircle } from 'lucide-react';
+import { Pin, Focus, GitCompare, ExternalLink, HelpCircle, ArrowLeft, Compass } from 'lucide-react';
 import { computeCaveats, whyIsThisHere } from '@/lib/caveats';
 import { distanceRangeForH0 } from '@/lib/cosmology';
 import { positionForFrame } from '@/lib/frameTransform';
+import type { CosmicObject } from '@/types/cosmos';
+
+type DirectoryFilter = 'all' | 'great-wall' | 'supercluster' | 'cluster' | 'void' | 'galaxy';
+
+const DIRECTORY_TABS: Array<{ id: DirectoryFilter; label: string }> = [
+  { id: 'all', label: 'সব' },
+  { id: 'great-wall', label: 'গ্রেট ওয়াল' },
+  { id: 'supercluster', label: 'সুপারক্লাস্টার' },
+  { id: 'cluster', label: 'গুচ্ছ' },
+  { id: 'void', label: 'ভয়েড' },
+  { id: 'galaxy', label: 'ছায়াপথ' },
+];
 
 export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
   const selectedId = useExplorer((s) => s.selectedId);
+  const select = useExplorer((s) => s.select);
   const setCamera = useExplorer((s) => s.setCamera);
+  const setScale = useExplorer((s) => s.setScale);
   const pin = useExplorer((s) => s.pin);
   const setMode = useExplorer((s) => s.setMode);
   const pinnedIds = useExplorer((s) => s.pinnedIds);
@@ -25,17 +39,40 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
 
   useEffect(() => { setCaveatCount(caveats.length); }, [caveats.length, setCaveatCount]);
 
+  const flyToObject = (targetObj: CosmicObject) => {
+    select(targetObj.id);
+    const p = positionForFrame(targetObj, frame);
+    const off = Math.max(40, (targetObj.radiusMpc ?? 12) * 2.3);
+    setCamera({
+      position: [p.x + off, p.y + off * 0.7, p.z + off],
+      target: [p.x, p.y, p.z],
+    });
+    const dist = targetObj.distanceMpc?.value ?? Math.hypot(p.x, p.y, p.z);
+    if (Number.isFinite(dist) && dist > 0) {
+      setScale(Math.max(10, Math.round(dist)));
+    }
+  };
+
   return (
     <aside
       aria-label="নির্বাচিত বস্তুর তথ্য"
       className={embedded ? 'flex min-h-0 flex-1 flex-col overflow-hidden bg-panel' : 'flex flex-col overflow-hidden border-l border-border-subtle bg-panel'}
     >
-      <header className="border-b border-border-subtle px-4 py-2">
+      <header className="flex items-center justify-between border-b border-border-subtle px-4 py-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">তথ্য</h2>
+        {selectedId && (
+          <button
+            type="button"
+            onClick={() => select(null)}
+            className="inline-flex items-center gap-1 rounded-sm border border-border-subtle px-2 py-0.5 text-[11px] text-ink-subtle hover:border-accent/50 hover:text-accent"
+          >
+            <ArrowLeft size={12} /> ডিরেক্টরি
+          </button>
+        )}
       </header>
       <div className="flex-1 overflow-y-auto px-4 py-3 text-sm">
-        {!selectedId && <Empty />}
-        {isPending && <div className="text-ink-muted">লোড হচ্ছে…</div>}
+        {!selectedId && <StructureDirectory objects={all ?? []} onSelect={flyToObject} />}
+        {selectedId && isPending && <div className="text-ink-muted">লোড হচ্ছে…</div>}
         {obj && (
           <article className="space-y-4">
             <div>
@@ -63,6 +100,11 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
               <Field label="Source comoving (Mpc)">
                 ({obj.positionMpc.x.toFixed(1)}, {obj.positionMpc.y.toFixed(1)}, {obj.positionMpc.z.toFixed(1)})
               </Field>
+              {obj.ra !== undefined && obj.dec !== undefined && (
+                <Field label="RA / Dec">
+                  {obj.ra.toFixed(2)}°, {obj.dec >= 0 ? '+' : ''}{obj.dec.toFixed(2)}°
+                </Field>
+              )}
               {obj.redshift && <Field label="redshift">z = {obj.redshift.value.toFixed(3)}</Field>}
               {obj.distanceMpc && <Field label="দূরত্ব">{formatMpc(obj.distanceMpc.value)}</Field>}
               {obj.radiusMpc && <Field label="ব্যাসার্ধ">{formatMpc(obj.radiusMpc)}</Field>}
@@ -70,7 +112,7 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
             </dl>
 
             <div className="flex flex-wrap gap-1.5">
-              <ActionButton onClick={() => { const p = positionForFrame(obj, frame); setCamera({ position: [p.x + 40, p.y + 30, p.z + 40], target: [p.x, p.y, p.z] }); }}>
+              <ActionButton onClick={() => flyToObject(obj)}>
                 <Focus size={14} /> ফোকাস
               </ActionButton>
               <ActionButton onClick={() => pin(obj.id)}>
@@ -135,11 +177,112 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
   );
 }
 
-function Empty() {
+function StructureDirectory({
+  objects,
+  onSelect,
+}: {
+  objects: CosmicObject[];
+  onSelect: (o: CosmicObject) => void;
+}) {
+  const [filter, setFilter] = useState<DirectoryFilter>('all');
+
+  const landmarks = useMemo(() => {
+    const real = objects.filter((o) => o.evidence !== 'simulated');
+    const distOf = (o: CosmicObject) =>
+      o.distanceMpc?.value ?? Math.hypot(o.positionMpc.x, o.positionMpc.y, o.positionMpc.z);
+    return [...real].sort((a, b) => distOf(a) - distOf(b));
+  }, [objects]);
+
+  const filtered = useMemo(
+    () => (filter === 'all' ? landmarks : landmarks.filter((o) => o.type === filter)),
+    [landmarks, filter],
+  );
+
+  const groups = useMemo(() => {
+    const distOf = (o: CosmicObject) =>
+      o.distanceMpc?.value ?? Math.hypot(o.positionMpc.x, o.positionMpc.y, o.positionMpc.z);
+    const localGroup = filtered.filter((o) => distOf(o) < 12);
+    const nearbySuper = filtered.filter((o) => distOf(o) >= 12 && distOf(o) < 400 && o.type !== 'great-wall' && o.type !== 'void');
+    const walls = filtered.filter((o) => o.type === 'great-wall');
+    const voids = filtered.filter((o) => o.type === 'void');
+    const deepFrontier = filtered.filter((o) => distOf(o) >= 400 && o.type !== 'great-wall' && o.type !== 'void');
+    return [
+      { title: 'লোকাল গ্রুপ ও শিট (L4–L6)', items: localGroup },
+      { title: 'গুচ্ছ ও সুপারক্লাস্টার (L7–L10)', items: nearbySuper },
+      { title: 'গ্রেট ওয়াল ও LQG (L10–L12)', items: walls },
+      { title: 'মহাশূন্যতা (Cosmic Voids)', items: voids },
+      { title: 'গভীর গুচ্ছ ও উচ্চ-z সীমানা (High-z)', items: deepFrontier },
+    ].filter((g) => g.items.length > 0);
+  }, [filtered]);
+
   return (
-    <div className="space-y-2 text-[12px] text-ink-muted">
-      <p>এখনো কোনো বস্তু নির্বাচিত হয়নি।</p>
-      <p>দৃশ্যে একটি বিন্দুতে ক্লিক করুন, অথবা উপরের অনুসন্ধান ব্যবহার করুন।</p>
+    <div className="space-y-3">
+      <div className="space-y-1 text-[12px] text-ink-muted">
+        <p className="flex items-center gap-1.5 font-medium text-ink">
+          <Compass size={14} className="text-accent" />
+          মহাজাগতিক কাঠামো ডিরেক্টরি ({landmarks.length})
+        </p>
+        <p>দৃশ্যে যেকোনো বিন্দুতে ক্লিক করুন অথবা নিচের তালিকা থেকে কাঠামো বেছে সরাসরি উড়ে যান।</p>
+      </div>
+
+      <div className="flex flex-wrap gap-1" role="group" aria-label="কাঠামোর ধরন ফিল্টার">
+        {DIRECTORY_TABS.map((t) => {
+          const active = filter === t.id;
+          return (
+            <button
+              key={t.id}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setFilter(t.id)}
+              className={
+                'rounded-sm border px-2 py-1 text-[11px] transition-colors ' +
+                (active
+                  ? 'border-accent/50 bg-accent/15 text-accent'
+                  : 'border-border-subtle bg-base/50 text-ink-subtle hover:text-ink')
+              }
+            >
+              {t.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="space-y-4">
+        {groups.map((grp) => (
+          <section key={grp.title}>
+            <h3 className="mb-1.5 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">
+              {grp.title} ({grp.items.length})
+            </h3>
+            <ul className="space-y-1.5">
+              {grp.items.map((o) => {
+                const dist = o.distanceMpc?.value
+                  ?? Math.hypot(o.positionMpc.x, o.positionMpc.y, o.positionMpc.z);
+                return (
+                  <li key={o.id}>
+                    <button
+                      type="button"
+                      onClick={() => onSelect(o)}
+                      className="w-full rounded-md border border-border-subtle bg-base/60 px-2.5 py-2 text-left transition-colors hover:border-accent/50 hover:bg-elevated/60"
+                    >
+                      <div className="flex items-start justify-between gap-2">
+                        <span className="text-[12px] font-medium leading-snug text-ink">
+                          {o.name}
+                        </span>
+                        <EvidenceBadge kind={o.evidence} className="shrink-0" />
+                      </div>
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2 text-[11px] text-ink-muted">
+                        <span>{formatMpc(dist)}</span>
+                        {o.redshift && <span>· z = {o.redshift.value.toFixed(o.redshift.value >= 1 ? 2 : 3)}</span>}
+                        <span>· {o.type}</span>
+                      </div>
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
     </div>
   );
 }

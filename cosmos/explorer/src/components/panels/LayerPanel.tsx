@@ -55,7 +55,7 @@ export function LayerPanel({ embedded = false }: { embedded?: boolean }) {
           <FilterChips
             label="বস্তুর ধরন"
             items={[
-              'galaxy', 'cluster', 'supercluster', 'filament', 'void', 'cmb',
+              'galaxy', 'group', 'cluster', 'supercluster', 'great-wall', 'filament', 'void', 'cmb',
             ] as ObjectType[]}
             selected={filters.types}
             onToggle={toggleFilterType}

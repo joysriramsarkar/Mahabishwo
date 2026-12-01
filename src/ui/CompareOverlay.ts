@@ -6,7 +6,15 @@
 import { AppState, ScaleLevel } from '../core/types';
 import { CameraController } from '../core/CameraController';
 import { SceneManager } from '../core/SceneManager';
-import { GALAXIES, STAR_SYSTEMS_CATALOG, SUPERCLUSTERS, PLANET_MOONS } from '../data/cosmicData';
+import {
+  GALAXIES,
+  STAR_SYSTEMS_CATALOG,
+  SUPERCLUSTERS,
+  OBSERVABLE_STRUCTURES,
+  PLANET_MOONS,
+  PLANET_DIAMETER_KM,
+  getSystemBodies,
+} from '../data/cosmicData';
 import { toBn } from '../utils/math';
 import { focusSoon, rememberFocus, restoreFocus, trapFocus } from '../utils/a11y';
 
@@ -22,21 +30,6 @@ interface ComparableObject {
   metrics: Array<{ label: string; value: string }>;
   navigate: () => void;
 }
-
-const PLANET_DIAMETER_KM: Record<string, number> = {
-  mercury: 4879,
-  venus: 12104,
-  earth: 12742,
-  mars: 6779,
-  jupiter: 139820,
-  saturn: 116460,
-  uranus: 50724,
-  neptune: 49244,
-  proxima_d: 10300,
-  proxima_b: 13100,
-  t1_e: 11720,
-  k_f: 14900,
-};
 
 function formatRatio(a: number, b: number, unitA: string, unitB: string): string {
   if (unitA !== unitB || b <= 0) return 'ভিন্ন মহাজাগতিক স্কেল';
@@ -73,15 +66,15 @@ export class CompareOverlay {
     const list: ComparableObject[] = [];
 
     Object.values(STAR_SYSTEMS_CATALOG).forEach((sys) => {
-      sys.planets.forEach((p) => {
-        const diamKm = PLANET_DIAMETER_KM[p.id];
+      getSystemBodies(sys).forEach((p) => {
+        const diamKm = p.diameterKm ?? PLANET_DIAMETER_KM[p.id];
         if (!diamKm) return;
         const moons = PLANET_MOONS[p.id]?.length ?? 0;
         list.push({
           id: p.id,
           nameBn: p.nameBn,
           nameEn: p.name,
-          groupBn: `গ্রহ • ${sys.nameBn}`,
+          groupBn: `${p.isDwarf ? 'বামন গ্রহ' : 'গ্রহ'} • ${sys.nameBn}`,
           color: p.color,
           sizeValue: diamKm,
           sizeUnitBn: 'কিমি',
@@ -139,6 +132,28 @@ export class CompareOverlay {
         navigate: () => {
           this.close();
           this.sceneManager.focusSupercluster(sc.id);
+        },
+      });
+    });
+
+    OBSERVABLE_STRUCTURES.filter((o) => o.kind === 'great-wall' || o.kind === 'lqg').forEach((obs) => {
+      list.push({
+        id: obs.id,
+        nameBn: obs.nameBn,
+        nameEn: obs.name,
+        groupBn: 'দৃশ্যমান মহাবিশ্বের মহাকাঠামো',
+        color: obs.color,
+        sizeValue: Math.round(obs.spanGly * 1000),
+        sizeUnitBn: 'মিলিয়ন আলোকবর্ষ',
+        metrics: [
+          { label: 'বিস্তৃতি', value: `~${toBn(obs.spanGly)} বিলিয়ন আলোকবর্ষ` },
+          { label: 'দূরত্ব', value: `~${toBn(obs.distanceGly)} বিলিয়ন আলোকবর্ষ` },
+          { label: 'Redshift', value: obs.redshiftLabel },
+          { label: 'উৎস', value: obs.evidence },
+        ],
+        navigate: () => {
+          this.close();
+          this.sceneManager.focusObservableStructure(obs.id);
         },
       });
     });
@@ -222,9 +237,10 @@ export class CompareOverlay {
 
     const presets = [
       { label: '🌍 পৃথিবী vs বৃহস্পতি', a: 'earth', b: 'jupiter' },
-      { label: '💠 পৃথিবী vs কেপলার-১৮৬f', a: 'earth', b: 'k_f' },
-      { label: '🌌 আকাশগঙ্গা vs অ্যান্ড্রোমিডা', a: 'milkyway', b: 'andromeda' },
-      { label: '🕸️ ল্যানিয়াকিয়া vs শ্যাপলি', a: 'laniakea', b: 'shapley' },
+      { label: '🪐 পৃথিবী vs প্লুটো', a: 'earth', b: 'pluto' },
+      { label: '🌋 পৃথিবী vs ৫৫ ক্যানক্রি e', a: 'earth', b: 'cancri55_e' },
+      { label: '🌌 আকাশগঙ্গা vs M87', a: 'milkyway', b: 'm87' },
+      { label: '🕸️ ল্যানিয়াকিয়া vs সরস্বতী', a: 'laniakea', b: 'saraswati' },
     ];
 
     this.el.innerHTML = `

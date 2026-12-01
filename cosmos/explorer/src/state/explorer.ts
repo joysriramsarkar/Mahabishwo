@@ -105,7 +105,7 @@ export interface ExplorerState {
 }
 
 const HOME_CAMERA: CameraState = {
-  position: [600, 320, 900],
+  position: [21000, 13000, 32500],
   target: [0, 0, 0],
 };
 
@@ -117,7 +117,7 @@ export const useExplorer = create<ExplorerState>()(
       scope: 'extragalactic',
       h0Set: 'Planck18',
       caveatCount: 0,
-      scaleMpc: 2000,
+      scaleMpc: 14250,
       camera: HOME_CAMERA,
 
       epochZ: 0,
@@ -206,7 +206,7 @@ export const useExplorer = create<ExplorerState>()(
       setTileObjects: (tileObjects) => set({ tileObjects, tileStatus: 'loaded', tileError: null }),
       setTileStatus: (tileStatus, tileError = null) => set({ tileStatus, tileError }),
 
-      resetView: () => set({ camera: HOME_CAMERA, scaleMpc: 2000 }),
+      resetView: () => set({ camera: HOME_CAMERA, scaleMpc: 14250 }),
     }),
     {
       name: 'universe-explorer',

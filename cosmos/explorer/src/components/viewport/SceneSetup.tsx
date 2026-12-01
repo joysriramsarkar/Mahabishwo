@@ -46,8 +46,8 @@ export function SceneSetup({ onCameraChanged, reducedMotion = false }: Props) {
       enableDamping={!reducedMotion}
       dampingFactor={0.08}
       minDistance={12}
-      maxDistance={8000}
-      zoomSpeed={0.8}
+      maxDistance={85000}
+      zoomSpeed={0.9}
       rotateSpeed={0.6}
     />
   );

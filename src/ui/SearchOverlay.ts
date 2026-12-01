@@ -139,6 +139,14 @@ export class SearchOverlay {
     this.close();
 
     switch (item.scaleLevel) {
+      case ScaleLevel.OBSERVABLE_UNIVERSE:
+        if (item.observableStructureId) {
+          this.sceneManager.focusObservableStructure(item.observableStructureId);
+        } else {
+          this.sceneManager.transitionToScale(ScaleLevel.OBSERVABLE_UNIVERSE);
+          this.cameraCtrl.goToScale(ScaleLevel.OBSERVABLE_UNIVERSE);
+        }
+        break;
       case ScaleLevel.COSMIC_WEB: {
         if (item.memberId && item.superclusterId) {
           this.sceneManager.focusSuperclusterMember(item.superclusterId, item.memberId);
@@ -163,20 +171,28 @@ export class SearchOverlay {
         break;
       case ScaleLevel.GALAXY: {
         const galaxyId = item.galaxyId || 'milkyway';
-        this.sceneManager.transitionToScale(ScaleLevel.GALAXY, { galaxyId });
-        this.cameraCtrl.goToScale(ScaleLevel.GALAXY);
+        if (item.landmarkId) {
+          this.sceneManager.focusGalaxyLandmark(galaxyId, item.landmarkId);
+        } else {
+          this.sceneManager.transitionToScale(ScaleLevel.GALAXY, { galaxyId });
+          this.cameraCtrl.goToScale(ScaleLevel.GALAXY);
+        }
         break;
       }
       case ScaleLevel.STAR_SYSTEM: {
         const sysId = item.systemId || 'solar';
-        const sys = STAR_SYSTEMS_CATALOG[sysId];
-        this.sceneManager.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId: sysId });
-        this.cameraCtrl.animateTo(
-          sys.defaultCamera.theta,
-          sys.defaultCamera.phi,
-          sys.defaultCamera.radius,
-          [0, 0, 0]
-        );
+        if (item.probeId) {
+          this.sceneManager.focusStarSystemFeature(sysId, item.probeId);
+        } else {
+          const sys = STAR_SYSTEMS_CATALOG[sysId];
+          this.sceneManager.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId: sysId });
+          this.cameraCtrl.animateTo(
+            sys.defaultCamera.theta,
+            sys.defaultCamera.phi,
+            sys.defaultCamera.radius,
+            [0, 0, 0]
+          );
+        }
         break;
       }
       case ScaleLevel.PLANET:

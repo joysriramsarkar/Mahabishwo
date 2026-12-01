@@ -6,7 +6,13 @@
 import { AppState, ScaleLevel, SCALE_CONFIGS } from '../core/types';
 import { CameraController } from '../core/CameraController';
 import { SceneManager } from '../core/SceneManager';
-import { STAR_SYSTEMS_CATALOG, GALAXIES } from '../data/cosmicData';
+import {
+  STAR_SYSTEMS_CATALOG,
+  GALAXIES,
+  OBSERVABLE_STRUCTURES,
+  SUPERCLUSTERS,
+  getSystemBodies,
+} from '../data/cosmicData';
 import { toBn } from '../utils/math';
 
 export class HUD {
@@ -43,8 +49,12 @@ export class HUD {
 
             <div id="cosmic-breadcrumbs" class="mt-0.5 flex items-center gap-1 text-[11px] text-slate-300 flex-wrap">
               <button type="button" id="crumb-universe" class="hover:text-white text-sky-300 font-medium transition">মহাবিশ্ব</button>
+              <span id="sep-web" class="hidden text-slate-500">›</span>
+              <button type="button" id="crumb-web" class="hidden hover:text-white text-purple-200 font-medium transition">কসমিক ওয়েব</button>
+              <span id="sep-cluster" class="hidden text-slate-500">›</span>
+              <button type="button" id="crumb-cluster" class="hidden hover:text-white text-indigo-200 font-medium transition">লোকাল গ্রুপ</button>
               <span id="sep-1" class="hidden text-slate-500">›</span>
-              <button type="button" id="crumb-galaxy" class="hidden hover:text-white text-indigo-200 font-medium transition">আকাশগঙ্গা</button>
+              <button type="button" id="crumb-galaxy" class="hidden hover:text-white text-sky-200 font-medium transition">আকাশগঙ্গা</button>
               <span id="sep-2" class="hidden text-slate-500">›</span>
               <button type="button" id="crumb-system" class="hidden hover:text-white text-amber-200 font-medium transition"></button>
               <span id="sep-3" class="hidden text-slate-500">›</span>
@@ -80,11 +90,11 @@ export class HUD {
         </button>
         <button id="btn-compare" type="button" title="দুটি বস্তু তুলনা করুন (C)" aria-label="তুলনা মোড" aria-haspopup="dialog"
           class="hud-btn hidden sm:flex px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 transition items-center gap-1">
-          <span aria-hidden="true">⚖️</span><span class="hidden lg:inline">তুলনা</span>
+          <span aria-hidden="true">⚖️</span><span class="hidden md:inline">তুলনা</span>
         </button>
         <button id="btn-scale-viz" type="button" title="লগারিদমিক স্কেল ভিজুয়ালাইজার (V)" aria-label="স্কেল ভিজুয়ালাইজার" aria-haspopup="dialog"
-          class="hud-btn hidden sm:flex px-2 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 transition items-center gap-1">
-          <span aria-hidden="true">📏</span>
+          class="hud-btn hidden sm:flex px-2.5 py-1.5 rounded-xl text-xs font-medium text-slate-200 hover:text-white hover:bg-white/10 transition items-center gap-1">
+          <span aria-hidden="true">📏</span><span class="hidden md:inline">স্কেল</span>
         </button>
         <button id="btn-tour" type="button" title="গাইডেড ট্যুর" aria-label="গাইডেড ট্যুর শুরু করুন"
           class="hud-btn px-2.5 py-1.5 rounded-xl text-xs font-medium text-amber-100 hover:text-white hover:bg-amber-500/20 transition flex items-center gap-1">
@@ -128,8 +138,8 @@ export class HUD {
           <span aria-hidden="true">↺</span>
         </button>
         <a id="btn-open-cosmos" href="/cosmos/" title="COSMOS বৈজ্ঞানিক প্ল্যাটফর্ম ও API ল্যাব খুলুন" aria-label="COSMOS সায়েন্টিফিক এক্সপ্লোরার"
-          class="hud-btn hidden sm:flex px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-emerald-500/20 border border-emerald-400/40 text-emerald-100 hover:bg-emerald-500/35 hover:text-white transition items-center gap-1">
-          <span aria-hidden="true">🔬</span><span class="hidden xl:inline">COSMOS</span>
+          class="hud-btn flex px-2.5 py-1.5 rounded-xl text-xs font-semibold bg-gradient-to-r from-emerald-500/25 to-sky-500/25 border border-emerald-400/50 text-emerald-100 hover:from-emerald-500/40 hover:to-sky-500/40 hover:text-white transition items-center gap-1 shadow-sm shadow-emerald-500/15">
+          <span aria-hidden="true">🔬</span><span class="hidden sm:inline">COSMOS</span><span class="hidden lg:inline"> ল্যাব</span>
         </a>
       </div>
     `;
@@ -141,6 +151,16 @@ export class HUD {
     document.getElementById('crumb-universe')?.addEventListener('click', () => {
       this.sceneManager.transitionToScale(ScaleLevel.OBSERVABLE_UNIVERSE);
       this.cameraCtrl.goToScale(ScaleLevel.OBSERVABLE_UNIVERSE);
+    });
+
+    document.getElementById('crumb-web')?.addEventListener('click', () => {
+      this.sceneManager.transitionToScale(ScaleLevel.COSMIC_WEB);
+      this.cameraCtrl.goToScale(ScaleLevel.COSMIC_WEB);
+    });
+
+    document.getElementById('crumb-cluster')?.addEventListener('click', () => {
+      this.sceneManager.transitionToScale(ScaleLevel.GALAXY_CLUSTER);
+      this.cameraCtrl.goToScale(ScaleLevel.GALAXY_CLUSTER);
     });
 
     document.getElementById('crumb-galaxy')?.addEventListener('click', () => {
@@ -175,6 +195,10 @@ export class HUD {
     const badge = document.getElementById('scale-badge');
     const readout = document.getElementById('hud-scale-readout');
     const ageEl = document.getElementById('hud-cosmic-age');
+    const sepWeb = document.getElementById('sep-web');
+    const cWeb = document.getElementById('crumb-web');
+    const sepCluster = document.getElementById('sep-cluster');
+    const cCluster = document.getElementById('crumb-cluster');
     const sep1 = document.getElementById('sep-1');
     const cGal = document.getElementById('crumb-galaxy');
     const sep2 = document.getElementById('sep-2');
@@ -187,22 +211,69 @@ export class HUD {
       !this.state.collisionMode && this.state.currentScale === ScaleLevel.GALAXY
         ? GALAXIES.find((g) => g.id === (this.state.activeGalaxyId || 'milkyway'))
         : undefined;
+    const activeSys =
+      !this.state.collisionMode && this.state.currentScale >= ScaleLevel.STAR_SYSTEM
+        ? STAR_SYSTEMS_CATALOG[this.state.activeSystemId || 'solar']
+        : undefined;
+    const activeObs =
+      !this.state.collisionMode &&
+      this.state.currentScale === ScaleLevel.OBSERVABLE_UNIVERSE &&
+      this.state.activeObservableStructureId
+        ? OBSERVABLE_STRUCTURES.find((o) => o.id === this.state.activeObservableStructureId)
+        : undefined;
+    const activeSc =
+      !this.state.collisionMode &&
+      this.state.currentScale === ScaleLevel.COSMIC_WEB &&
+      this.state.activeSuperclusterId
+        ? SUPERCLUSTERS.find((sc) => sc.id === this.state.activeSuperclusterId)
+        : undefined;
+    const activeLm =
+      activeGal && this.state.activeGalaxyLandmarkId
+        ? activeGal.landmarks?.find((lm) => lm.id === this.state.activeGalaxyLandmarkId)
+        : undefined;
+
     if (badge) {
-      badge.textContent = this.state.collisionMode
+      const nextText = this.state.collisionMode
         ? 'গ্যালাক্সি সংঘর্ষ (ONNX AI)'
+        : activeLm
+        ? activeLm.labelBn
         : activeGal
-          ? activeGal.nameBn
-          : cfg.nameBn;
-      badge.classList.remove('scale-flash');
-      void badge.offsetWidth;
-      badge.classList.add('scale-flash');
+        ? activeGal.nameBn
+        : activeObs
+        ? activeObs.nameBn
+        : activeSc
+        ? activeSc.nameBn
+        : this.state.currentScale === ScaleLevel.STAR_SYSTEM && activeSys
+        ? activeSys.nameBn
+        : cfg.nameBn;
+
+      if (badge.textContent !== nextText) {
+        badge.textContent = nextText;
+        badge.classList.remove('scale-flash');
+        void badge.offsetWidth;
+        badge.classList.add('scale-flash');
+      }
     }
     if (readout) {
       readout.textContent = this.state.collisionMode
         ? '~২.৫ লক্ষ আলোকবর্ষ • Leapfrog + MLP'
+        : activeLm
+        ? `${activeGal?.nameBn.split(' ')[0]} • ${toBn(activeGal?.landmarks?.length ?? 0)}টি ল্যান্ডমার্ক`
         : activeGal
-          ? `~${toBn(activeGal.diameterKly)},০০০ আলোকবর্ষ`
-          : cfg.readoutBn;
+        ? `~${toBn(activeGal.diameterKly)},০০০ আলোকবর্ষ • ${toBn(activeGal.landmarks?.length ?? 0)} ল্যান্ডমার্ক`
+        : activeObs
+        ? `~${toBn(activeObs.distanceGly)} Gly • ${activeObs.redshiftLabel}`
+        : activeSc
+        ? `~${toBn(activeSc.radiusMly * 2)} Mly • ${toBn(activeSc.members.length)} ক্লাস্টার`
+        : this.state.currentScale === ScaleLevel.OBSERVABLE_UNIVERSE
+        ? `~৯৩ বিলিয়ন আলোকবর্ষ • ${toBn(OBSERVABLE_STRUCTURES.length)} মহাকাঠামো`
+        : this.state.currentScale === ScaleLevel.COSMIC_WEB
+        ? `~৫০ কোটি আলোকবর্ষ • ${toBn(SUPERCLUSTERS.length)} সুপারক্লাস্টার`
+        : this.state.currentScale === ScaleLevel.GALAXY_CLUSTER
+        ? `~১–৬ কোটি আলোকবর্ষ • ${toBn(GALAXIES.length)} ছায়াপথ`
+        : this.state.currentScale === ScaleLevel.STAR_SYSTEM && activeSys
+        ? activeSys.subtitleBn
+        : cfg.readoutBn;
     }
     if (ageEl) ageEl.textContent = toBn(this.state.cosmicAge.toFixed(1));
 
@@ -213,9 +284,16 @@ export class HUD {
         : `বর্তমান স্কেল: ${cfg.nameBn}। ${cfg.readoutBn}।`;
     }
 
+    const showWeb = !this.state.collisionMode && this.state.currentScale >= ScaleLevel.COSMIC_WEB;
+    const showCluster = !this.state.collisionMode && this.state.currentScale >= ScaleLevel.GALAXY_CLUSTER;
     const showGal = !this.state.collisionMode && this.state.currentScale >= ScaleLevel.GALAXY;
     const showSys = !this.state.collisionMode && this.state.currentScale >= ScaleLevel.STAR_SYSTEM;
     const showPlan = !this.state.collisionMode && this.state.currentScale >= ScaleLevel.PLANET;
+
+    sepWeb?.classList.toggle('hidden', !showWeb);
+    cWeb?.classList.toggle('hidden', !showWeb);
+    sepCluster?.classList.toggle('hidden', !showCluster);
+    cCluster?.classList.toggle('hidden', !showCluster);
 
     sep1?.classList.toggle('hidden', !showGal);
     cGal?.classList.toggle('hidden', !showGal);
@@ -235,7 +313,7 @@ export class HUD {
     cPlan?.classList.toggle('hidden', !showPlan);
     if (showPlan && cPlan) {
       const sys = STAR_SYSTEMS_CATALOG[this.state.activeSystemId || 'solar'];
-      const p = sys?.planets.find((pl) => pl.id === this.state.activePlanetId);
+      const p = sys ? getSystemBodies(sys).find((pl) => pl.id === this.state.activePlanetId) : undefined;
       cPlan.textContent = p?.nameBn || '';
     }
   }

@@ -14,13 +14,26 @@
  */
 import { AppState, ScaleLevel } from './types';
 
-export type DeepLinkKind = 'view' | 'galaxy' | 'system' | 'planet' | 'eye' | 'supercluster' | 'member';
+export type DeepLinkKind =
+  | 'view'
+  | 'structure'
+  | 'galaxy'
+  | 'landmark'
+  | 'system'
+  | 'probe'
+  | 'planet'
+  | 'eye'
+  | 'supercluster'
+  | 'member';
 
 export interface DeepLinkTarget {
   kind: DeepLinkKind;
   preset?: string;
+  structureId?: string;
   galaxyId?: string;
+  landmarkId?: string;
   systemId?: string;
+  probeId?: string;
   planetId?: string;
   superclusterId?: string;
   memberId?: string;
@@ -49,6 +62,9 @@ export function parseDeepLink(hash: string = window.location.hash): DeepLinkTarg
 
   const parts = raw.split('/').map(safeDecode);
   switch (parts[0]) {
+    case 'structure':
+      if (parts[1]) return { kind: 'structure', structureId: parts[1] };
+      break;
     case 'supercluster':
       if (parts[1]) return { kind: 'supercluster', superclusterId: parts[1] };
       break;
@@ -57,8 +73,18 @@ export function parseDeepLink(hash: string = window.location.hash): DeepLinkTarg
         return { kind: 'member', superclusterId: parts[1], memberId: parts[2] };
       }
       break;
+    case 'landmark':
+      if (parts[1] && parts[2]) {
+        return { kind: 'landmark', galaxyId: parts[1], landmarkId: parts[2] };
+      }
+      break;
     case 'galaxy':
       if (parts[1]) return { kind: 'galaxy', galaxyId: parts[1] };
+      break;
+    case 'probe':
+      if (parts[1] && parts[2]) {
+        return { kind: 'probe', systemId: parts[1], probeId: parts[2] };
+      }
       break;
     case 'planet':
       if (parts[1] && parts[2]) {
@@ -91,6 +117,10 @@ export function buildDeepLink(state: AppState): string {
   const systemId = encodeURIComponent(state.activeSystemId || 'solar');
   const planetId = encodeURIComponent(state.activePlanetId || 'earth');
 
+  if (state.activeObservableStructureId && state.currentScale === ScaleLevel.OBSERVABLE_UNIVERSE) {
+    return `#structure/${encodeURIComponent(state.activeObservableStructureId)}`;
+  }
+
   if (state.activeSuperclusterId && state.currentScale <= ScaleLevel.COSMIC_WEB) {
     const superclusterId = encodeURIComponent(state.activeSuperclusterId);
     if (state.activeMemberClusterId) {
@@ -103,10 +133,18 @@ export function buildDeepLink(state: AppState): string {
     return state.godsEye ? `#eye/${systemId}/${planetId}` : `#planet/${systemId}/${planetId}`;
   }
   if (state.currentScale === ScaleLevel.STAR_SYSTEM) {
+    if (state.activeStarSystemFeatureId) {
+      return `#probe/${systemId}/${encodeURIComponent(state.activeStarSystemFeatureId)}`;
+    }
     return `#system/${systemId}`;
   }
-  if (state.currentScale === ScaleLevel.GALAXY && state.activeGalaxyId && state.activeGalaxyId !== 'milkyway') {
-    return `#galaxy/${encodeURIComponent(state.activeGalaxyId)}`;
+  if (state.currentScale === ScaleLevel.GALAXY) {
+    if (state.activeGalaxyLandmarkId) {
+      return `#landmark/${encodeURIComponent(state.activeGalaxyId || 'milkyway')}/${encodeURIComponent(state.activeGalaxyLandmarkId)}`;
+    }
+    if (state.activeGalaxyId && state.activeGalaxyId !== 'milkyway') {
+      return `#galaxy/${encodeURIComponent(state.activeGalaxyId)}`;
+    }
   }
 
   const preset = PRESET_BY_SCALE[state.currentScale] ?? state.activePreset ?? 'god-eye';

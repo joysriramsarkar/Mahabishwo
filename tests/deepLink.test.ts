@@ -19,6 +19,7 @@ function makeBaseState(overrides: Partial<AppState> = {}): AppState {
     collisionMassRatio: 1.38,
     activeSuperclusterId: null,
     activeMemberClusterId: null,
+    activeObservableStructureId: null,
     godsEye: false,
     isPlaying: true,
     rotationSpeed: 1,
@@ -81,6 +82,20 @@ describe('Deep Link Routing & Serialization', () => {
       superclusterId: 'laniakea',
       memberId: 'virgo',
     });
+    expect(parseDeepLink('#structure/sloan_great_wall')).toEqual({
+      kind: 'structure',
+      structureId: 'sloan_great_wall',
+    });
+    expect(parseDeepLink('#landmark/milkyway/orion_nebula')).toEqual({
+      kind: 'landmark',
+      galaxyId: 'milkyway',
+      landmarkId: 'orion_nebula',
+    });
+    expect(parseDeepLink('#probe/solar/voyager_1')).toEqual({
+      kind: 'probe',
+      systemId: 'solar',
+      probeId: 'voyager_1',
+    });
     expect(parseDeepLink('#earth')).toEqual({ kind: 'view', preset: 'earth' });
     expect(parseDeepLink('')).toBeNull();
   });
@@ -106,6 +121,22 @@ describe('Deep Link Routing & Serialization', () => {
       [
         { currentScale: ScaleLevel.COSMIC_WEB, activeSuperclusterId: 'laniakea', activeMemberClusterId: 'virgo' },
         '#member/laniakea/virgo',
+      ],
+      [
+        { currentScale: ScaleLevel.OBSERVABLE_UNIVERSE, activeObservableStructureId: 'sloan_great_wall' },
+        '#structure/sloan_great_wall',
+      ],
+      [
+        { currentScale: ScaleLevel.GALAXY, activeGalaxyId: 'milkyway', activeGalaxyLandmarkId: 'orion_nebula' },
+        '#landmark/milkyway/orion_nebula',
+      ],
+      [
+        { currentScale: ScaleLevel.STAR_SYSTEM, activeSystemId: 'solar', activeStarSystemFeatureId: 'voyager_1' },
+        '#probe/solar/voyager_1',
+      ],
+      [
+        { currentScale: ScaleLevel.PLANET, activeSystemId: 'solar', activePlanetId: 'pluto', godsEye: false },
+        '#planet/solar/pluto',
       ],
     ];
 

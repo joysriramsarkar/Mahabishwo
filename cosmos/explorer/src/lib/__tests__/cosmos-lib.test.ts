@@ -2,7 +2,8 @@ import { describe, it, expect } from 'vitest';
 import { comovingDistanceMpc, redshiftAtDistance, PARAM_SETS } from '../cosmology';
 import { computeCaveats, galacticLatitudeDeg, whyIsThisHere } from '../caveats';
 import { histogram, correlationFunction, chiSquare } from '../statistics';
-import { MOCK_ALL_OBJECTS } from '@/data/mock';
+import { evalQuadraticBezier, filamentControlPoint } from '../filamentCurve';
+import { MOCK_ALL_OBJECTS, LANDMARK_OBJECTS, OBSERVABLE_LANDMARKS } from '@/data/mock';
 import type { CosmicObject } from '@/types/cosmos';
 
 describe('cosmology conversions', () => {
@@ -78,5 +79,28 @@ describe('demo data honesty (s15.1 rules 6/10)', () => {
     expect(gals.every((g) => g.evidence === 'simulated')).toBe(true);
     expect(gals.every((g) => g.redshift !== undefined && g.ra !== undefined)).toBe(true);
     expect(gals.every((g) => Number.isFinite(g.vLosKms))).toBe(true);
+  });
+  it('full observable-universe web spans >10 Gpc and keeps all SIM nodes labelled SIM', () => {
+    const simWeb = MOCK_ALL_OBJECTS.filter((o) => o.id.startsWith('sim-web-'));
+    expect(simWeb.length).toBeGreaterThan(7000);
+    expect(simWeb.every((o) => o.evidence === 'simulated' && o.name.includes('DEMO'))).toBe(true);
+    const maxChi = Math.max(...MOCK_ALL_OBJECTS.map((o) =>
+      Math.hypot(o.positionMpc.x, o.positionMpc.y, o.positionMpc.z)
+    ));
+    expect(maxChi).toBeGreaterThan(10_000);
+    expect(OBSERVABLE_LANDMARKS.some((o) => o.type === 'great-wall')).toBe(true);
+    expect(OBSERVABLE_LANDMARKS.every((o) => o.sources.length > 0)).toBe(true);
+    expect(LANDMARK_OBJECTS.length + OBSERVABLE_LANDMARKS.length).toBeGreaterThanOrEqual(40);
+    expect(LANDMARK_OBJECTS.every((o) => o.sources.length > 0 && o.evidence !== 'simulated')).toBe(true);
+    expect(MOCK_ALL_OBJECTS.filter((o) => o.evidence === 'simulated').every((o) => o.name.includes('DEMO'))).toBe(true);
+  });
+  it('filamentControlPoint is symmetric in edge endpoints', () => {
+    const c1 = filamentControlPoint(100, -250, 420, -600, 310, -180);
+    const c2 = filamentControlPoint(-600, 310, -180, 100, -250, 420);
+    expect(c1.x).toBeCloseTo(c2.x);
+    expect(c1.y).toBeCloseTo(c2.y);
+    expect(c1.z).toBeCloseTo(c2.z);
+    const mid = evalQuadraticBezier(100, -250, 420, c1.x, c1.y, c1.z, -600, 310, -180, 0.5);
+    expect(Number.isFinite(mid.x) && Number.isFinite(mid.y) && Number.isFinite(mid.z)).toBe(true);
   });
 });

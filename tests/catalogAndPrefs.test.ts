@@ -1,11 +1,16 @@
 import { describe, it, expect } from 'vitest';
 import {
   SUPERCLUSTERS,
+  OBSERVABLE_STRUCTURES,
   GALAXIES,
   STAR_SYSTEMS_CATALOG,
+  SOLAR_DWARF_PLANETS,
+  SOLAR_PROBES,
   COSMIC_ERAS,
   SEMI_MAJOR_AU,
+  getSystemBodies,
 } from '../src/data/cosmicData';
+import { SearchEngine } from '../src/data/searchIndex';
 import { applyStoredPreferences } from '../src/core/preferences';
 import { AppState, ScaleLevel } from '../src/core/types';
 
@@ -26,6 +31,7 @@ function makeMinimalState(): AppState {
     collisionMassRatio: 1.38,
     activeSuperclusterId: null,
     activeMemberClusterId: null,
+    activeObservableStructureId: null,
     godsEye: false,
     isPlaying: true,
     rotationSpeed: 1,
@@ -65,7 +71,7 @@ function makeMinimalState(): AppState {
 
 describe('Catalog Provenance & State Preferences Integrity', () => {
   it('ensures every supercluster has valid NASA/ESA source metadata and member clusters', () => {
-    expect(SUPERCLUSTERS.length).toBeGreaterThanOrEqual(4);
+    expect(SUPERCLUSTERS.length).toBeGreaterThanOrEqual(12);
     for (const sc of SUPERCLUSTERS) {
       expect(sc.nameBn.trim().length).toBeGreaterThan(0);
       expect(sc.sourceName.trim().length).toBeGreaterThan(0);
@@ -80,27 +86,72 @@ describe('Catalog Provenance & State Preferences Integrity', () => {
     }
   });
 
-  it('ensures every star system and planet has bilingual data, sources, and semi-major AU', () => {
+  it('ensures observable universe catalog spans from local complex to 45+ Gly CMB horizon', () => {
+    expect(OBSERVABLE_STRUCTURES.length).toBeGreaterThanOrEqual(25);
+    const maxDist = Math.max(...OBSERVABLE_STRUCTURES.map((o) => o.distanceGly));
+    expect(maxDist).toBeGreaterThanOrEqual(45);
+    for (const obs of OBSERVABLE_STRUCTURES) {
+      expect(obs.nameBn.trim().length).toBeGreaterThan(0);
+      expect(obs.sourceUrl).toMatch(/^https:\/\//);
+      expect(['OBS', 'REC']).toContain(obs.evidence);
+      const r = Math.hypot(obs.position[0], obs.position[1], obs.position[2]);
+      expect(r).toBeLessThanOrEqual(400);
+    }
+  });
+
+  it('ensures every star system, planet, dwarf planet and probe has bilingual data, sources, and semi-major AU', () => {
     const systems = Object.values(STAR_SYSTEMS_CATALOG);
-    expect(systems.length).toBe(4);
+    expect(systems.length).toBeGreaterThanOrEqual(11);
+    expect(SOLAR_DWARF_PLANETS.length).toBeGreaterThanOrEqual(5);
+    expect(SOLAR_PROBES.length).toBeGreaterThanOrEqual(7);
+
     for (const sys of systems) {
       expect(sys.sourceName.trim().length).toBeGreaterThan(0);
       expect(sys.sourceUrl).toMatch(/^https:\/\//);
-      expect(sys.planets.length).toBeGreaterThan(0);
-      for (const p of sys.planets) {
+      const bodies = getSystemBodies(sys);
+      const isExotic =
+        sys.systemKind === 'binary' ||
+        sys.systemKind === 'pulsar' ||
+        sys.systemKind === 'blackhole-binary' ||
+        sys.systemKind === 'supergiant' ||
+        Boolean(sys.debrisDisk);
+      if (!isExotic) {
+        expect(sys.planets.length).toBeGreaterThan(0);
+      }
+      for (const p of bodies) {
         expect(p.nameBn.trim().length).toBeGreaterThan(0);
         expect(p.sourceUrl).toMatch(/^https:\/\//);
         expect(SEMI_MAJOR_AU[p.id]).toBeGreaterThan(0);
       }
+      for (const probe of sys.probes ?? []) {
+        expect(probe.nameBn.trim().length).toBeGreaterThan(0);
+        expect(probe.sourceUrl).toMatch(/^https:\/\//);
+      }
     }
   });
 
-  it('ensures galaxies and cosmic timeline eras span monotonically to 13.8 Gyr', () => {
-    expect(GALAXIES.some((g) => g.id === 'milkyway')).toBe(true);
-    expect(GALAXIES.some((g) => g.id === 'andromeda')).toBe(true);
+  it('ensures galaxies, galactic landmarks, search index, and cosmic timeline eras are complete', () => {
+    expect(GALAXIES.length).toBeGreaterThanOrEqual(15);
+    const mw = GALAXIES.find((g) => g.id === 'milkyway');
+    const m31 = GALAXIES.find((g) => g.id === 'andromeda');
+    const m87 = GALAXIES.find((g) => g.id === 'm87');
+    expect(mw?.landmarks?.length ?? 0).toBeGreaterThanOrEqual(10);
+    expect(m31?.landmarks?.length ?? 0).toBeGreaterThanOrEqual(4);
+    expect(m87?.landmarks?.length ?? 0).toBeGreaterThanOrEqual(2);
+    for (const g of GALAXIES) {
+      for (const lm of g.landmarks ?? []) {
+        expect(lm.labelBn.trim().length).toBeGreaterThan(0);
+        expect(lm.sourceUrl).toMatch(/^https:\/\//);
+      }
+    }
     for (let i = 1; i < COSMIC_ERAS.length; i++) {
       expect(COSMIC_ERAS[i].startBya).toBeGreaterThanOrEqual(COSMIC_ERAS[i - 1].startBya);
     }
+
+    SearchEngine.initialize();
+    expect(SearchEngine.getAll().length).toBeGreaterThanOrEqual(80);
+    expect(SearchEngine.search('Voyager').some((i) => i.id === 'voyager_1')).toBe(true);
+    expect(SearchEngine.search('Orion').some((i) => i.id === 'orion_nebula')).toBe(true);
   });
 
   it('clamps and sanitises untrusted stored preferences cleanly', () => {

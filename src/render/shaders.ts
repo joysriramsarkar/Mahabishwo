@@ -330,6 +330,62 @@ void main() {
 `;
 
 // ------------------------------------------------------------------
+// Observable Universe translucent outer sphere shell (FrontSide)
+// Shows the complete 93-Gly spherical cosmos from outside and parts
+// smoothly as the camera flies inside into the 3D Cosmic Web.
+// ------------------------------------------------------------------
+export const HORIZON_SHELL_VERTEX = /* glsl */ `
+varying vec3 vObjPos;
+varying vec3 vViewNormal;
+varying vec3 vViewPos;
+
+void main() {
+  vObjPos = normalize(position);
+  vViewNormal = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+export const HORIZON_SHELL_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform float uTime;
+uniform float uOpacity;
+uniform float uShellFade;
+varying vec3 vObjPos;
+varying vec3 vViewNormal;
+varying vec3 vViewPos;
+
+${NOISE_GLSL}
+
+void main() {
+  vec3 p = normalize(vObjPos);
+  float t = uTime * 0.012;
+
+  float broad = fbm3(p * 4.5 + vec3(0.0, t * 0.14, 0.0));
+  float acoustic = fbm3(p * 12.0 + vec3(broad * 1.8, -broad * 1.2, 0.0));
+  float fil = pow(1.0 - abs(fbm3(p * 16.0 + acoustic * 2.0) * 2.0 - 1.0), 2.5);
+
+  vec3 cool = vec3(0.06, 0.18, 0.45);
+  vec3 cyan = vec3(0.18, 0.56, 0.88);
+  vec3 amber = vec3(0.88, 0.46, 0.14);
+
+  vec3 cmbCol = mix(cool, cyan, smoothstep(0.28, 0.64, broad));
+  cmbCol = mix(cmbCol, amber, smoothstep(0.56, 0.86, acoustic));
+  cmbCol += vec3(0.95, 0.72, 0.35) * fil * 0.25;
+
+  float ndotv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewPos))), 0.0, 1.0);
+  float rim = pow(1.0 - ndotv, 2.2);
+  float centerVeil = 0.09 + 0.12 * smoothstep(0.45, 0.9, acoustic);
+  float alpha = clamp((centerVeil + rim * 0.62) * uShellFade * uOpacity, 0.0, 0.78);
+
+  vec3 finalCol = mix(cmbCol, vec3(0.35, 0.74, 1.0), rim * 0.55) * (0.75 + rim * 0.85);
+  gl_FragColor = vec4(finalCol, alpha);
+}
+`;
+
+// ------------------------------------------------------------------
 // Planetary ring — radial bands, Cassini-like gaps, sun lighting,
 // and the planet's own shadow cast across the rings.
 // uSunDir is the LOCAL-space direction to the sun (updated per frame);

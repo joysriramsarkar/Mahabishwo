@@ -5,11 +5,46 @@
  */
 import {
   SuperclusterData,
+  ObservableStructureData,
   GalaxyClusterData,
   GalaxyData,
+  PlanetData,
   StarSystemData,
   CosmicEra,
 } from '../core/types';
+import { EXTRA_OBSERVABLE_STRUCTURES } from './observableCatalog';
+import { EXTRA_SUPERCLUSTERS, EXTRA_GALAXY_CLUSTERS, EXTRA_GALAXIES } from './cosmicWebCatalog';
+import { GALAXY_LANDMARKS_BY_ID } from './galaxyDetailsCatalog';
+import {
+  EXTRA_STAR_SYSTEMS,
+  SOLAR_DWARF_PLANETS,
+  SOLAR_PROBES,
+  EXTRA_PLANET_MOONS,
+  EXTRA_ORBIT_PERIOD_DAYS,
+  EXTRA_ORBIT_ECCENTRICITY,
+  EXTRA_ROTATION_PERIOD_DAYS,
+  EXTRA_SEMI_MAJOR_AU,
+  EXTRA_STAR_MASS_SOLAR,
+  EXTRA_PLANET_DIAMETER_KM,
+} from './starSystemsCatalog';
+
+export { SOLAR_DWARF_PLANETS, SOLAR_PROBES, GALAXY_LANDMARKS_BY_ID };
+
+function mergeById<T extends { id: string }>(primary: T[], secondary: T[]): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const item of [...primary, ...secondary]) {
+    if (seen.has(item.id)) continue;
+    seen.add(item.id);
+    out.push(item);
+  }
+  return out;
+}
+
+/** Return all planets and dwarf planets in a star system (deduped). */
+export function getSystemBodies(sys: StarSystemData): PlanetData[] {
+  return mergeById(sys.planets, sys.dwarfPlanets ?? []);
+}
 
 /**
  * Real orbital periods in Earth days (NASA / exoplanet catalogues).
@@ -30,6 +65,7 @@ export const ORBIT_PERIOD_DAYS: Record<string, number> = {
   t1_e: 6.1,
   t1_f: 9.2,
   k_f: 129.9,
+  ...EXTRA_ORBIT_PERIOD_DAYS,
 };
 
 /** Real orbital eccentricities (NASA / JPL). Zero for poorly-constrained exoplanets. */
@@ -48,6 +84,7 @@ export const ORBIT_ECCENTRICITY: Record<string, number> = {
   t1_e: 0.0,
   t1_f: 0.0,
   k_f: 0.0,
+  ...EXTRA_ORBIT_ECCENTRICITY,
 };
 
 /**
@@ -74,6 +111,7 @@ export const ROTATION_PERIOD_DAYS: Record<string, number> = {
   t1_e: 6.1,
   t1_f: 9.2,
   k_f: 129.9,
+  ...EXTRA_ROTATION_PERIOD_DAYS,
 };
 
 /** Sun's equatorial (Carrington) rotation period in days. */
@@ -225,6 +263,7 @@ export const PLANET_MOONS: Record<string, MoonData[]> = {
       color: '#c9bdb0',
     },
   ],
+  ...EXTRA_PLANET_MOONS,
 };
 
 /**
@@ -257,6 +296,7 @@ export const SEMI_MAJOR_AU: Record<string, number> = {
   t1_e: 0.02925,
   t1_f: 0.03849,
   k_f: 0.432,
+  ...EXTRA_SEMI_MAJOR_AU,
 };
 
 /** Host-star masses in solar masses — used for vis-viva orbital speeds. */
@@ -265,9 +305,29 @@ export const STAR_MASS_SOLAR: Record<string, number> = {
   proxima: 0.1221,
   trappist: 0.0898,
   kepler186: 0.544,
+  ...EXTRA_STAR_MASS_SOLAR,
 };
 
-export const SUPERCLUSTERS: SuperclusterData[] = [
+/** Physical planetary / dwarf-planet diameters in kilometres (NASA / JPL). */
+export const PLANET_DIAMETER_KM: Record<string, number> = {
+  mercury: 4879,
+  venus: 12104,
+  earth: 12742,
+  mars: 6779,
+  jupiter: 139820,
+  saturn: 116460,
+  uranus: 50724,
+  neptune: 49244,
+  proxima_d: 10300,
+  proxima_b: 13100,
+  t1_b: 14200,
+  t1_e: 11720,
+  t1_f: 13300,
+  k_f: 14900,
+  ...EXTRA_PLANET_DIAMETER_KM,
+};
+
+const BASE_SUPERCLUSTERS: SuperclusterData[] = [
   {
     id: 'laniakea',
     name: 'Laniakea Supercluster',
@@ -513,7 +573,224 @@ export const SUPERCLUSTERS: SuperclusterData[] = [
   },
 ];
 
-export const GALAXY_CLUSTERS: GalaxyClusterData[] = [
+export const SUPERCLUSTERS: SuperclusterData[] = mergeById(
+  BASE_SUPERCLUSTERS,
+  EXTRA_SUPERCLUSTERS
+);
+
+/**
+ * Full 93-Billion-Light-Year Observable Universe landmarks (beyond the local
+ * supercluster neighbourhood). Positions sit inside SPHERE_RADIUS = 400
+ * (~46.5 Gly comoving radius) using a perceptual radial scale so local walls,
+ * Gpc-scale quasar complexes, Cosmic Dawn, and the CMB surface are all distinct.
+ */
+const BASE_OBSERVABLE_STRUCTURES: ObservableStructureData[] = [
+  {
+    id: 'local_complex',
+    name: 'Local Superclusters (Laniakea & Shapley)',
+    nameBn: 'স্থানীয় সুপারক্লাস্টার (ল্যানিয়াকিয়া)',
+    kind: 'local-complex',
+    distanceGly: 0.25,
+    spanGly: 0.65,
+    redshiftLabel: 'z ≈ 0.00 – 0.05',
+    color: '#38bdf8',
+    position: [0, 0, 0],
+    description:
+      'Our cosmic home: Laniakea, Shapley, Perseus-Pisces & Coma span ~0.65 Gly — less than 1% of the 93 Gly observable universe.',
+    descriptionBn:
+      'আমাদের স্থানীয় মহাবিশ্ব—ল্যানিয়াকিয়া, শ্যাপলি, পার্সিয়াস-পাইসিস ও কোমা মিলিয়ে মাত্র ~০.৬৫ বিলিয়ন আলোকবর্ষ, যা সম্পূর্ণ ৯৩ বিলিয়ন আলোকবর্ষের ১%-ও নয়!',
+    evidence: 'REC',
+    sourceName: 'Nature — Tully et al. (2014)',
+    sourceUrl: 'https://www.nature.com/articles/nature13674',
+  },
+  {
+    id: 'south_pole_wall',
+    name: 'South Pole Wall',
+    nameBn: 'সাউথ পোল ওয়াল',
+    kind: 'great-wall',
+    distanceGly: 0.5,
+    spanGly: 1.37,
+    redshiftLabel: 'z ≈ 0.04',
+    color: '#22d3ee',
+    position: [-28, -52, 20],
+    description:
+      'A 1.37-billion-light-year wall of galaxies curving behind the Milky Way Zone of Avoidance toward the southern celestial pole.',
+    descriptionBn:
+      'আকাশগঙ্গার ধূলিস্তরের আড়ালে থাকা প্রায় ১.৩৭ বিলিয়ন আলোকবর্ষ বিস্তৃত বিশাল ছায়াপথ-প্রাচীর, যা দক্ষিণ খ-মেরুর দিকে প্রসারিত।',
+    evidence: 'REC',
+    sourceName: 'ApJ — Pomarède et al. (2020)',
+    sourceUrl: 'https://iopscience.iop.org/article/10.3847/1538-4357/ab9952',
+  },
+  {
+    id: 'pisces_cetus_complex',
+    name: 'Pisces–Cetus Supercluster Complex',
+    nameBn: 'পাইসিস–সিটাস কমপ্লেক্স',
+    kind: 'great-wall',
+    distanceGly: 0.95,
+    spanGly: 1.0,
+    redshiftLabel: 'z ≈ 0.06',
+    color: '#60a5fa',
+    position: [-76, -24, 52],
+    description:
+      'A chain of ~60 galaxy clusters stretching ~1 billion light-years, enveloping our Laniakea–Virgo neighborhood.',
+    descriptionBn:
+      'প্রায় ৬০টি ছায়াপথ ক্লাস্টার নিয়ে গঠিত ১ বিলিয়ন আলোকবর্ষ দীর্ঘ মহাকাঠামো, যা আমাদের স্থানীয় অঞ্চলের সাথে যুক্ত।',
+    evidence: 'OBS',
+    sourceName: 'ApJ — Tully (1987)',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Pisces%E2%80%93Cetus_Supercluster_Complex',
+  },
+  {
+    id: 'sloan_great_wall',
+    name: 'Sloan Great Wall',
+    nameBn: 'স্লোয়ান গ্রেট ওয়াল',
+    kind: 'great-wall',
+    distanceGly: 1.0,
+    spanGly: 1.38,
+    redshiftLabel: 'z ≈ 0.073',
+    color: '#f59e0b',
+    position: [74, 34, 52],
+    description:
+      'Discovered in SDSS, a vast cosmic filament and galaxy wall spanning ~1.38 billion light-years.',
+    descriptionBn:
+      'SDSS জরিপে আবিষ্কৃত প্রায় ১.৩৮ বিলিয়ন আলোকবর্ষ দীর্ঘ মহাজাগতিক ছায়াপথ-প্রাচীর ও ফিলামেন্ট।',
+    evidence: 'OBS',
+    sourceName: 'ApJ — Gott et al. (2005) / SDSS',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Sloan_Great_Wall',
+  },
+  {
+    id: 'kbc_void',
+    name: 'KBC Void (Local Underdensity)',
+    nameBn: 'কেবিসি মহাশূন্যতা (KBC Void)',
+    kind: 'void',
+    distanceGly: 1.0,
+    spanGly: 2.0,
+    redshiftLabel: 'z < 0.07',
+    color: '#94a3b8',
+    position: [44, -68, -56],
+    description:
+      'A vast ~2 billion light-year underdense region surrounding the Local Volume and Laniakea.',
+    descriptionBn:
+      'স্থানীয় মহাবিশ্বকে ঘিরে থাকা প্রায় ২ বিলিয়ন আলোকবর্ষ ব্যাসের বৃহৎ নিম্ন-ঘনত্বের মহাজাগতিক অঞ্চল।',
+    evidence: 'REC',
+    sourceName: 'ApJ — Keenan, Barger & Cowie (2013)',
+    sourceUrl: 'https://en.wikipedia.org/wiki/KBC_Void',
+  },
+  {
+    id: 'boss_great_wall',
+    name: 'BOSS Great Wall',
+    nameBn: 'বস গ্রেট ওয়াল (BOSS)',
+    kind: 'great-wall',
+    distanceGly: 5.4,
+    spanGly: 1.0,
+    redshiftLabel: 'z ≈ 0.47',
+    color: '#a78bfa',
+    position: [-156, 108, -104],
+    description:
+      'A complex of four superclusters linked by massive galaxy filaments spanning ~1 billion light-years at redshift z ≈ 0.47.',
+    descriptionBn:
+      'z ≈ ০.৪৭ রেডশিফটে অবস্থিত ৪টি বিশাল সুপারক্লাস্টারের জোট, যা প্রায় ১ বিলিয়ন আলোকবর্ষ জুড়ে বিস্তৃত।',
+    evidence: 'OBS',
+    sourceName: 'A&A — Lietzen et al. (2016) / SDSS BOSS',
+    sourceUrl: 'https://en.wikipedia.org/wiki/BOSS_Great_Wall',
+  },
+  {
+    id: 'giant_arc',
+    name: 'The Giant Arc & Big Ring',
+    nameBn: 'জায়ান্ট আর্ক ও বিগ রিং',
+    kind: 'lqg',
+    distanceGly: 9.2,
+    spanGly: 3.3,
+    redshiftLabel: 'z ≈ 0.802',
+    color: '#f472b6',
+    position: [132, -168, 148],
+    description:
+      'A ~3.3 billion light-year crescent of galaxies and Mg II absorbers detected in SDSS quasar spectra (~9.2 Gly light-travel).',
+    descriptionBn:
+      'SDSS কোয়াসার বর্ণালীতে শনাক্ত প্রায় ৩.৩ বিলিয়ন আলোকবর্ষ বিস্তৃত অর্ধচন্দ্রাকৃতি ছায়াপথ ও গ্যাস-বলয় কাঠামো।',
+    evidence: 'OBS',
+    sourceName: 'MNRAS — Lopez et al. (2022/2024)',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Giant_Arc',
+  },
+  {
+    id: 'huge_lqg',
+    name: 'Huge-LQG (U1.27 Quasar Group)',
+    nameBn: 'হিউজ-এলকিউজি কোয়াসার গ্রুপ',
+    kind: 'lqg',
+    distanceGly: 9.0,
+    spanGly: 4.0,
+    redshiftLabel: 'z ≈ 1.27',
+    color: '#c084fc',
+    position: [-194, -102, -142],
+    description:
+      '73 quasars spanning ~4 billion light-years (statistical clustering vs large-scale homogeneity actively studied).',
+    descriptionBn:
+      '৭৩টি উজ্জ্বল কোয়াসারের প্রায় ৪ বিলিয়ন আলোকবর্ষ বিস্তৃত দল; কসমোলজিক্যাল হোমোজিনিটির স্কেল বোঝার জন্য গুরুত্বপূর্ণ।',
+    evidence: 'OBS',
+    sourceName: 'MNRAS — Clowes et al. (2013)',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Huge-LQG',
+  },
+  {
+    id: 'hercules_crb_wall',
+    name: 'Hercules–Corona Borealis Great Wall',
+    nameBn: 'হারকিউলিস–করোনা বোরিয়ালিস ওয়াল',
+    kind: 'great-wall',
+    distanceGly: 10.0,
+    spanGly: 10.0,
+    redshiftLabel: 'z ≈ 1.6 – 2.1',
+    color: '#fb7185',
+    position: [204, 134, -108],
+    description:
+      'A candidate ~10 billion light-year gamma-ray burst clustering across cosmic-noon filaments (statistical significance debated).',
+    descriptionBn:
+      'কসমিক-নুন যুগে (z ≈ ১.৬–২.১) গামা-রে বার্স্ট ক্লাস্টারিংয়ে শনাক্ত প্রায় ১০ বিলিয়ন আলোকবর্ষ বিস্তৃত বৃহৎ কাঠামো (পরিসংখ্যানগত সীমাসহ)।',
+    evidence: 'OBS',
+    sourceName: 'A&A — Horváth et al. (2014)',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Hercules%E2%80%93Corona_Borealis_Great_Wall',
+  },
+  {
+    id: 'cosmic_dawn_horizon',
+    name: 'Cosmic Dawn & Reionization Epoch',
+    nameBn: 'কসমিক ডন ও আদি কোয়াসার দিগন্ত',
+    kind: 'horizon',
+    distanceGly: 31.5,
+    spanGly: 63.0,
+    redshiftLabel: 'z ≈ 6 – 14.3',
+    color: '#34d399',
+    position: [-238, 198, 178],
+    description:
+      'Early protoclusters and first galaxies (e.g., JADES-GS-z14-0 at z≈14.3) observed by JWST during Cosmic Reionization.',
+    descriptionBn:
+      'বিগ ব্যাং-এর প্রথম কয়েকশ মিলিয়ন বছরে গঠিত আদি ছায়াপথ ও কোয়াসার অঞ্চল (JWST দ্বারা z ≈ ১৪.৩ পর্যন্ত পর্যবেক্ষিত)।',
+    evidence: 'OBS',
+    sourceName: 'NASA JWST JADES / HUDF',
+    sourceUrl: 'https://science.nasa.gov/mission/webb/',
+  },
+  {
+    id: 'cmb_horizon',
+    name: 'Planck CMB Last-Scattering Sphere',
+    nameBn: 'প্ল্যাঙ্ক সিএমবি মহাজাগতিক দিগন্ত',
+    kind: 'horizon',
+    distanceGly: 45.7,
+    spanGly: 93.0,
+    redshiftLabel: 'z ≈ 1089.9',
+    color: '#fbbf24',
+    position: [284, -184, 212],
+    description:
+      'The spherical cosmic microwave background horizon at ~46.5 Gly comoving radius (~93 Gly full diameter), 380,000 years after the Big Bang.',
+    descriptionBn:
+      'বিগ ব্যাং-এর ৩ লক্ষ ৮০ হাজার বছর পরের অবশিষ্ট আলো—প্রায় ৪৬.৫ বিলিয়ন আলোকবর্ষ ব্যাসার্ধের (মোট ~৯৩ বিলিয়ন আলোকবর্ষ ব্যাস) দৃশ্যমান মহাবিশ্বের সীমা।',
+    evidence: 'OBS',
+    sourceName: 'ESA Planck PR4 (2020)',
+    sourceUrl: 'https://www.esa.int/Science_Exploration/Space_Science/Planck',
+  },
+];
+
+export const OBSERVABLE_STRUCTURES: ObservableStructureData[] = mergeById(
+  BASE_OBSERVABLE_STRUCTURES,
+  EXTRA_OBSERVABLE_STRUCTURES
+);
+
+const BASE_GALAXY_CLUSTERS: GalaxyClusterData[] = [
   {
     id: 'local_group',
     name: 'The Local Group',
@@ -525,8 +802,23 @@ export const GALAXY_CLUSTERS: GalaxyClusterData[] = [
     color: '#60a5fa',
     position: [0, 0, 0],
     radiusKly: 5000,
-    memberGalaxies: ['milkyway', 'andromeda', 'triangulum', 'lmc', 'smc'],
+    memberGalaxies: [
+      'milkyway',
+      'andromeda',
+      'triangulum',
+      'lmc',
+      'smc',
+      'm32',
+      'm110',
+      'ngc_6822',
+      'ic_10',
+      'sagittarius_dwarf',
+      'fornax_dwarf',
+    ],
     dominantGalaxy: 'Andromeda (M31) & Milky Way',
+    distanceMly: 0,
+    sourceName: 'McConnachie / ESA Gaia DR3',
+    sourceUrl: 'https://www.cosmos.esa.int/web/gaia',
   },
   {
     id: 'virgo_cluster',
@@ -539,8 +831,11 @@ export const GALAXY_CLUSTERS: GalaxyClusterData[] = [
     color: '#fbbf24',
     position: [48, 72, -32],
     radiusKly: 7500,
-    memberGalaxies: [],
+    memberGalaxies: ['m87', 'sombrero'],
     dominantGalaxy: 'Messier 87 (M87)',
+    distanceMly: 53.8,
+    sourceName: 'NASA/IPAC Virgo Cluster',
+    sourceUrl: 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-87/',
   },
   {
     id: 'fornax_cluster',
@@ -554,10 +849,18 @@ export const GALAXY_CLUSTERS: GalaxyClusterData[] = [
     radiusKly: 4000,
     memberGalaxies: [],
     dominantGalaxy: 'NGC 1399',
+    distanceMly: 62,
+    sourceName: 'ESO Fornax Survey',
+    sourceUrl: 'https://en.wikipedia.org/wiki/Fornax_Cluster',
   },
 ];
 
-export const GALAXIES: GalaxyData[] = [
+export const GALAXY_CLUSTERS: GalaxyClusterData[] = mergeById(
+  BASE_GALAXY_CLUSTERS,
+  EXTRA_GALAXY_CLUSTERS
+);
+
+const BASE_GALAXIES: GalaxyData[] = [
   {
     id: 'milkyway',
     name: 'Milky Way Galaxy',
@@ -568,6 +871,11 @@ export const GALAXIES: GalaxyData[] = [
     ageBillionYears: 13.6,
     hasBlackHole: true,
     blackHoleMassSolar: 4150000,
+    distanceMly: 0,
+    groupId: 'local_group',
+    constellationBn: 'স্যাজিটেরিয়াস (কেন্দ্র)',
+    sourceName: 'ESA Gaia DR3 / EHT Sgr A*',
+    sourceUrl: 'https://www.cosmos.esa.int/web/gaia',
     color: '#93c5fd',
     position: [0, 0, 0],
     description:
@@ -625,6 +933,11 @@ export const GALAXIES: GalaxyData[] = [
     ageBillionYears: 10.0,
     hasBlackHole: true,
     blackHoleMassSolar: 140000000,
+    distanceMly: 2.537,
+    groupId: 'local_group',
+    constellationBn: 'অ্যান্ড্রোমিডা',
+    sourceName: 'NASA/JPL & Hubble PHAT (M31)',
+    sourceUrl: 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-31/',
     color: '#c084fc',
     position: [-26, 12, 22],
     description:
@@ -641,6 +954,11 @@ export const GALAXIES: GalaxyData[] = [
     starCountBillions: 40,
     ageBillionYears: 12.0,
     hasBlackHole: false,
+    distanceMly: 2.73,
+    groupId: 'local_group',
+    constellationBn: 'ত্রিকোণ (Triangulum)',
+    sourceName: 'NASA/IPAC NED (M33)',
+    sourceUrl: 'https://science.nasa.gov/mission/hubble/science/explore-the-night-sky/hubble-messier-catalog/messier-33/',
     color: '#38bdf8',
     position: [-34, -8, 30],
     description: 'Third-largest member of the Local Group, highly active in star formation.',
@@ -655,6 +973,11 @@ export const GALAXIES: GalaxyData[] = [
     starCountBillions: 20,
     ageBillionYears: 13.0,
     hasBlackHole: true,
+    distanceMly: 0.163,
+    groupId: 'local_group',
+    constellationBn: 'ডোরাডো–মেনসা',
+    sourceName: 'ESA Gaia DR3 Magellanic Survey',
+    sourceUrl: 'https://www.cosmos.esa.int/web/gaia',
     color: '#f472b6',
     position: [-9, -15, 7],
     description:
@@ -670,6 +993,11 @@ export const GALAXIES: GalaxyData[] = [
     starCountBillions: 3,
     ageBillionYears: 13.0,
     hasBlackHole: false,
+    distanceMly: 0.2,
+    groupId: 'local_group',
+    constellationBn: 'টুকানা',
+    sourceName: 'ESA Gaia DR3 Magellanic Survey',
+    sourceUrl: 'https://www.cosmos.esa.int/web/gaia',
     color: '#fb7185',
     position: [-14, -18, 11],
     description: 'Dwarf irregular satellite galaxy of the Milky Way ~200,000 light-years away.',
@@ -677,17 +1005,24 @@ export const GALAXIES: GalaxyData[] = [
   },
 ];
 
-export const STAR_SYSTEMS_CATALOG: Record<string, StarSystemData> = {
+export const GALAXIES: GalaxyData[] = mergeById(BASE_GALAXIES, EXTRA_GALAXIES).map((g) => ({
+  ...g,
+  landmarks: mergeById(GALAXY_LANDMARKS_BY_ID[g.id] ?? [], g.landmarks ?? []),
+}));
+
+const BASE_STAR_SYSTEMS_CATALOG: Record<string, StarSystemData> = {
   solar: {
     id: 'solar',
     name: 'Our Solar System',
     nameBn: 'আমাদের সৌরজগৎ',
-    subtitle: 'Orion Spur • 8 Planets & Earth',
-    subtitleBn: 'কালপুরুষ শাখা • ৮টি গ্রহ ও পৃথিবী',
+    subtitle: 'Orion Spur • 8 Planets, 5 Dwarf Planets & Probes',
+    subtitleBn: 'কালপুরুষ শাখা • ৮ গ্রহ, ৫ বামন গ্রহ ও মহাকাশযান',
     description:
-      'Located ~26,000 light-years from the galactic core, our system orbits the center every 230 million years.',
+      'Located ~26,000 light-years from the galactic core, our system includes 8 major planets, 5 recognized dwarf planets, the Asteroid & Kuiper Belts, Oort Cloud, and active interstellar probes.',
     descriptionBn:
-      'আকাশগঙ্গার কেন্দ্র থেকে প্রায় ২৬,০০০ আলোকবর্ষ দূরে কালপুরুষ শাখায় অবস্থিত আমাদের সূর্য ও ৮টি গ্রহের পরিবার।',
+      'আকাশগঙ্গার কেন্দ্র থেকে প্রায় ২৬,০০০ আলোকবর্ষ দূরে কালপুরুষ শাখায় অবস্থিত আমাদের সূর্য, ৮টি প্রধান গ্রহ, ৫টি বামন গ্রহ (প্লুটো, সেরেস, এরিস, হাউমিয়া, মাকেমাকে), গ্রহাণু ও কুইপার বেল্ট, ওর্ট ক্লাউড এবং ভয়েজার-JWST মহাকাশযানের পরিবার।',
+    systemKind: 'planetary',
+    distanceLy: 0,
     star: {
       name: 'Sun (Sol)',
       nameBn: 'সূর্য (Sol)',
@@ -698,14 +1033,21 @@ export const STAR_SYSTEMS_CATALOG: Record<string, StarSystemData> = {
       temperature: 5778,
       spectralClass: 'G2V',
       luminosity: 1.0,
+      massSolar: 1.0,
+      kind: 'main-sequence',
     },
     habitableZone: { inner: 18.5, outer: 27.5 },
     defaultCamera: { theta: 0.85, phi: 1.02, radius: 46 },
+    dwarfPlanets: SOLAR_DWARF_PLANETS,
+    probes: SOLAR_PROBES,
+    asteroidBelt: { inner: 30.2, outer: 35.0, count: 3200, labelBn: 'প্রধান গ্রহাণু বলয় (~২.২–৩.৩ AU)' },
+    kuiperBelt: { inner: 66.0, outer: 82.0, count: 1800, labelBn: 'কুইপার বেল্ট (~৩০–৫০ AU)' },
+    oortCloud: { radius: 120, labelBn: 'ওর্ট ক্লাউড (বরফ-গোলক ~২,০০০–১,০০,০০০ AU)' },
     stats: [
       { label: 'নক্ষত্রের ধরন', value: 'G2V হলুদ বামন' },
       { label: 'কেন্দ্র থেকে দূরত্ব', value: 'প্রায় ২৬,০০০ আলোকবর্ষ' },
-      { label: 'গ্যালাকটিক বছর', value: 'প্রায় ২৩ কোটি বছর' },
-      { label: 'মোট গ্রহ', value: '৮টি প্রধান গ্রহ' },
+      { label: 'গ্রহ / বামন গ্রহ', value: '৮ প্রধান + ৫ বামন গ্রহ' },
+      { label: 'সক্রিয় যান', value: 'ভয়েজার ১/২, JWST, পার্কার' },
     ],
     sourceName: 'NASA Solar System Exploration',
     sourceUrl: 'https://science.nasa.gov/solar-system/',
@@ -942,6 +1284,11 @@ export const STAR_SYSTEMS_CATALOG: Record<string, StarSystemData> = {
       },
     ],
   },
+};
+
+export const STAR_SYSTEMS_CATALOG: Record<string, StarSystemData> = {
+  ...BASE_STAR_SYSTEMS_CATALOG,
+  ...EXTRA_STAR_SYSTEMS,
 };
 
 export const COSMIC_ERAS: CosmicEra[] = [

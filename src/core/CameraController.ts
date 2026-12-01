@@ -17,9 +17,9 @@ import { clamp, damp } from '../utils/math';
 import { prefersReducedMotion } from '../utils/a11y';
 
 /** Camera radius at each integer scale level. */
-export const SCALE_RADII = [430, 280, 175, 110, 44, 10, 5.6];
+export const SCALE_RADII = [960, 280, 175, 110, 44, 10, 5.6];
 export const GLOBAL_MIN_RADIUS = 2.0;
-export const GLOBAL_MAX_RADIUS = 950;
+export const GLOBAL_MAX_RADIUS = 1400;
 
 /** Map a camera radius to a fractional zoom level 0..6. */
 export function radiusToZoomLevel(radius: number): number {
@@ -50,10 +50,10 @@ export class CameraController {
   public coords: SphericalCameraState = {
     theta: 0.55,
     phi: 0.96,
-    radius: 430,
+    radius: 960,
     targetTheta: 0.55,
     targetPhi: 0.96,
-    targetRadius: 430,
+    targetRadius: 960,
     target: new THREE.Vector3(0, 0, 0),
     desiredTarget: new THREE.Vector3(0, 0, 0),
   };

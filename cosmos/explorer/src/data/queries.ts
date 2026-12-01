@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { ApiClient, BoundingQuery, Snapshot } from '@/types/api';
 import type { CosmicObject, EvidenceKind, SurveyDataset } from '@/types/cosmos';
-import { MOCK_ALL_OBJECTS, LANDMARK_OBJECTS } from './mock';
+import { MOCK_ALL_OBJECTS, LANDMARK_OBJECTS, OBSERVABLE_LANDMARKS } from './mock';
 import { comovingDistanceMpc, PARAM_SETS } from '@/lib/cosmology';
 
 /**
@@ -30,7 +30,7 @@ function backendToCosmic(b: BackendObject): CosmicObject | null {
   const ra = (b.ra_deg * Math.PI) / 180;
   const dec = (b.dec_deg * Math.PI) / 180;
   const d = b.distance_mpc;
-  const type = (['galaxy', 'group', 'cluster', 'supercluster', 'void'].includes(b.type)
+  const type = (['galaxy', 'group', 'cluster', 'supercluster', 'filament', 'void', 'great-wall'].includes(b.type)
     ? b.type : 'galaxy') as CosmicObject['type'];
   return {
     id: `api-${b.id}`,
@@ -84,12 +84,21 @@ export function loadAllObjects(): Promise<CosmicObject[]> {
       const backend = await fetchBackendObjects();
       const simGalaxies = MOCK_ALL_OBJECTS.filter((o) => o.evidence === 'simulated');
       if (!backend) return MOCK_ALL_OBJECTS;
-      // Backend landmarks (OBS/REC) replace same-named demo landmarks.
-      const backendNames = new Set(backend.map((o) => o.aliases[0]));
-      const landmarks = LANDMARK_OBJECTS.filter(
-        (o) => !backend.some((b) => o.name.includes(b.name.split(' ')[0] ?? '___')),
-      );
-      void backendNames;
+      // Backend landmarks (OBS/REC) replace same-named demo landmarks by id/alias.
+      const backendIds = new Set(backend.flatMap((o) => [
+        o.id.replace(/^api-/, ''),
+        ...o.aliases.map((a) => a.toLowerCase()),
+        o.name.toLowerCase(),
+      ]));
+      const idAlias: Record<string, string[]> = {
+        virgo: ['virgo-cluster'],
+        ga: ['great-attractor'],
+        coma: ['coma-supercluster'],
+      };
+      const landmarks = [...LANDMARK_OBJECTS, ...OBSERVABLE_LANDMARKS].filter((o) => {
+        const keys = [o.id, ...(idAlias[o.id] ?? []), o.name.toLowerCase()];
+        return !keys.some((k) => backendIds.has(k));
+      });
       return [...backend, ...landmarks, ...simGalaxies];
     })();
   }
@@ -163,7 +172,7 @@ export const api: ApiClient = {
 export function useAllObjects() {
   return useQuery({
     queryKey: ['objects', 'all'],
-    queryFn: () => api.objectsInVolume({ center: [0, 0, 0], radius: 5000 }),
+    queryFn: () => api.objectsInVolume({ center: [0, 0, 0], radius: 15000 }),
     staleTime: Infinity,
   });
 }

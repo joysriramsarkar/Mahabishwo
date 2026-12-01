@@ -13,7 +13,14 @@ import { Toasts } from './ui/Toasts';
 import { CosmicAudio } from './audio/CosmicAudio';
 import { AppState, ScaleLevel } from './core/types';
 import { eventBus } from './core/EventBus';
-import { GALAXIES, SIM_DAYS_PER_SECOND, STAR_SYSTEMS_CATALOG, SUPERCLUSTERS } from './data/cosmicData';
+import {
+  GALAXIES,
+  OBSERVABLE_STRUCTURES,
+  SIM_DAYS_PER_SECOND,
+  STAR_SYSTEMS_CATALOG,
+  SUPERCLUSTERS,
+  getSystemBodies,
+} from './data/cosmicData';
 import {
   applyStoredPreferences,
   getStoredView,
@@ -39,6 +46,10 @@ export const state: AppState = {
   collisionMassRatio: 1.38,
   activeSuperclusterId: null,
   activeMemberClusterId: null,
+  activeObservableStructureId: null,
+  activeGalaxyLandmarkId: null,
+  activeStarSystemFeatureId: null,
+  activeLocalGalaxyId: null,
   godsEye: false,
   isPlaying: true,
   rotationSpeed: 1.0,
@@ -244,6 +255,13 @@ async function boot(): Promise<void> {
         if (target.preset) ui.applyPreset(target.preset);
         break;
 
+      case 'structure': {
+        const structureId = target.structureId;
+        if (!structureId || !OBSERVABLE_STRUCTURES.some((s) => s.id === structureId)) return;
+        sceneManager.focusObservableStructure(structureId);
+        break;
+      }
+
       case 'supercluster': {
         const superclusterId = target.superclusterId;
         if (!superclusterId || !SUPERCLUSTERS.some((sc) => sc.id === superclusterId)) return;
@@ -259,6 +277,15 @@ async function boot(): Promise<void> {
           : undefined;
         if (!sc || !memberId || !sc.members.some((m) => m.id === memberId)) return;
         sceneManager.focusSuperclusterMember(sc.id, memberId);
+        break;
+      }
+
+      case 'landmark': {
+        const galaxyId = target.galaxyId || 'milkyway';
+        const landmarkId = target.landmarkId;
+        const gal = GALAXIES.find((g) => g.id === galaxyId);
+        if (!gal || !landmarkId || !gal.landmarks?.some((lm) => lm.id === landmarkId)) return;
+        sceneManager.focusGalaxyLandmark(galaxyId, landmarkId);
         break;
       }
 
@@ -278,6 +305,15 @@ async function boot(): Promise<void> {
         break;
       }
 
+      case 'probe': {
+        const systemId = target.systemId || 'solar';
+        const probeId = target.probeId;
+        const system = STAR_SYSTEMS_CATALOG[systemId];
+        if (!system || !probeId) return;
+        sceneManager.focusStarSystemFeature(systemId, probeId);
+        break;
+      }
+
       case 'galaxy': {
         const galaxyId = target.galaxyId || 'milkyway';
         if (!GALAXIES.some((g) => g.id === galaxyId)) return;
@@ -292,7 +328,7 @@ async function boot(): Promise<void> {
       case 'eye': {
         const systemId = target.systemId || 'solar';
         const system = STAR_SYSTEMS_CATALOG[systemId];
-        const planet = system?.planets.find((p) => p.id === target.planetId);
+        const planet = system ? getSystemBodies(system).find((p) => p.id === target.planetId) : undefined;
         if (!system || !planet) return;
         state.activePreset =
           target.kind === 'eye'
@@ -328,15 +364,27 @@ async function boot(): Promise<void> {
       case 'planet':
         sceneManager.flyToPlanet(hit.systemId || state.activeSystemId, hit.id);
         break;
-      case 'star':
-        if (pos) {
-          cameraCtrl.animateTo(0.85, 1.02, 22, [pos.x, pos.y, pos.z]);
-        } else {
-          cameraCtrl.animateTo(0.85, 1.02, 22, [0, 0, 0]);
+      case 'probe':
+        if (hit.id) {
+          sceneManager.focusStarSystemFeature(hit.systemId || state.activeSystemId, hit.id);
         }
         break;
+      case 'star': {
+        const sys = STAR_SYSTEMS_CATALOG[hit.systemId || state.activeSystemId];
+        const starR = sys?.star.radius ?? 4.8;
+        const r = Math.max(22, starR + 12);
+        if (pos) {
+          cameraCtrl.animateTo(0.85, 1.02, r, [pos.x, pos.y, pos.z]);
+        } else {
+          cameraCtrl.animateTo(0.85, 1.02, r, [0, 0, 0]);
+        }
+        break;
+      }
       case 'supercluster':
         sceneManager.focusSupercluster(hit.id);
+        break;
+      case 'observableStructure':
+        sceneManager.focusObservableStructure(hit.id);
         break;
       case 'member':
         if (hit.superclusterId) {
@@ -349,13 +397,26 @@ async function boot(): Promise<void> {
           cameraCtrl.goToScale(ScaleLevel.GALAXY);
         }
         break;
+      case 'galaxyLandmark':
+        if (hit.id) {
+          sceneManager.focusGalaxyLandmark(hit.galaxyId || state.activeGalaxyId, hit.id);
+        }
+        break;
       case 'solar':
         sceneManager.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId: 'solar' });
         cameraCtrl.animateTo(0.85, 1.02, 44, [0, 0, 0]);
         break;
-      case 'blackhole':
-        cameraCtrl.animateTo(0.45, 1.12, 48, pos ? [pos.x, pos.y, pos.z] : [0, 0, 0]);
+      case 'blackhole': {
+        const galId = hit.galaxyId || state.activeGalaxyId;
+        const lmId = hit.id === 'm31_bh' ? 'm31_double_nucleus' : hit.id;
+        const gal = GALAXIES.find((g) => g.id === galId);
+        if (gal?.landmarks?.some((lm) => lm.id === lmId)) {
+          sceneManager.focusGalaxyLandmark(galId, lmId);
+        } else {
+          cameraCtrl.animateTo(0.45, 1.12, 48, pos ? [pos.x, pos.y, pos.z] : [0, 0, 0]);
+        }
         break;
+      }
     }
   };
 

@@ -22,7 +22,7 @@ const VERT = /* glsl */ `
   void main() {
     vColor = aColor;
     vec4 mv = modelViewMatrix * vec4(position, 1.0);
-    gl_PointSize = aSize * (400.0 / -mv.z);
+    gl_PointSize = clamp(aSize * (560.0 / max(24.0, -mv.z)) + aSize * 1.15, 1.4, 9.0);
     gl_Position = projectionMatrix * mv;
   }
 `;
@@ -102,6 +102,7 @@ export function GalaxyLayer({ objects, opacity, onPick, onHover, size = 1.2,
 
   return (
     <points
+      key={positions.length}
       onClick={handleClick}
       onPointerMove={handleMove}
       raycast={THREE.Points.prototype.raycast}

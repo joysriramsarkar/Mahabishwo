@@ -22,7 +22,13 @@ import { PlanetLayer } from '../universe/layers/PlanetLayer';
 import { buildStarData, createStarPoints, updateNightTerminators, updateSunDirections } from '../universe/helpers';
 import { getSuperclusterMemberNodes } from '../universe/superclusters';
 import { GALAXY_SKY_VERTEX, GALAXY_SKY_FRAGMENT } from '../render/shaders';
-import { STAR_SYSTEMS_CATALOG, GALAXIES, SUPERCLUSTERS } from '../data/cosmicData';
+import {
+  STAR_SYSTEMS_CATALOG,
+  GALAXIES,
+  SUPERCLUSTERS,
+  OBSERVABLE_STRUCTURES,
+  getSystemBodies,
+} from '../data/cosmicData';
 import { RealTextures } from '../render/RealTextures';
 import { mulberry32, gaussianRandom, clamp, densityBrightness, densityPointScale } from '../utils/math';
 
@@ -89,7 +95,7 @@ export class SceneManager {
     this.engine = engine;
     this.state = state;
 
-    this.observableUniverse = new ObservableUniverseLayer();
+    this.observableUniverse = new ObservableUniverseLayer(engine.camera);
     this.cosmicWeb = new CosmicWebLayer();
     this.localGroup = new LocalGroupLayer();
     this.galaxy = new GalaxyLayer(engine.camera);
@@ -288,13 +294,19 @@ export class SceneManager {
         if (this.enteredLocalGroup && !this.enteredMilkyWay && t >= 2.2 && target.length() < 10) {
           this.enteredMilkyWay = true;
         }
-        if (this.enteredMilkyWay && !this.enteredStarSystem && t >= 3.2 && this.state.activeGalaxyId === 'milkyway') {
+        if (
+          this.enteredMilkyWay &&
+          !this.enteredStarSystem &&
+          t >= 3.45 &&
+          this.state.activeGalaxyId === 'milkyway' &&
+          (!this.state.activeGalaxyLandmarkId || this.state.activeGalaxyLandmarkId === 'solar_loc')
+        ) {
           this.getChildAnchor(3, this.anchorTmp);
-          if (target.distanceTo(this.anchorTmp) < 12) {
+          if (target.distanceTo(this.anchorTmp) < 5.2) {
             this.enteredStarSystem = true;
           }
         }
-        if (this.enteredStarSystem && t >= 4.22) {
+        if (this.enteredStarSystem && t >= 4.22 && this.starSystem.planets.length > 0) {
           let bestItem = this.starSystem.planets[0] || null;
           let bestDist = Infinity;
           this.starSystem.planets.forEach((p) => {
@@ -384,7 +396,7 @@ export class SceneManager {
       let posX = 0, posY = 0, posZ = 0;
 
       if (i === 5) {
-        if (this.enteredPlanet && tEff > 4.22) {
+        if (this.enteredPlanet && tEff > 4.22 && this.starSystem.planets.length > 0) {
           alpha = smooth((tEff - 4.22) / 0.28);
           const qScale = smooth((tEff - 4.22) / 0.78);
           const activeItem = this.starSystem.planets.find(
@@ -614,6 +626,10 @@ export class SceneManager {
     if (!options.preserveSelection) {
       this.state.activeSuperclusterId = null;
       this.state.activeMemberClusterId = null;
+      this.state.activeObservableStructureId = null;
+      this.state.activeGalaxyLandmarkId = null;
+      this.state.activeStarSystemFeatureId = null;
+      this.state.activeLocalGalaxyId = null;
     }
     let rebuilt = false;
     if (options.galaxyId) {
@@ -643,7 +659,7 @@ export class SceneManager {
     if (options.planetId) {
       this.state.activePlanetId = options.planetId;
       const sys = STAR_SYSTEMS_CATALOG[this.state.activeSystemId || 'solar'];
-      const pData = sys?.planets.find((p) => p.id === options.planetId);
+      const pData = sys ? getSystemBodies(sys).find((p) => p.id === options.planetId) : undefined;
       if (pData && this.planet.activePlanet?.id !== pData.id) {
         this.planet.setPlanet(pData);
         rebuilt = true;
@@ -670,13 +686,14 @@ export class SceneManager {
     }
   }
 
-  /** Fly smoothly to any planet at its live orbital position and lock tracking onto it. */
+  /** Fly smoothly to any planet or dwarf planet at its live orbital position and lock tracking onto it. */
   public flyToPlanet(systemId: string, planetId: string, duration = 1.35): void {
     this.state.godsEye = false;
+    this.state.activeStarSystemFeatureId = null;
     this.transitionToScale(ScaleLevel.PLANET, { systemId, planetId });
     if (!this.cameraCtrl) return;
     const item = this.starSystem.planets.find((p) => p.data.id === planetId);
-    const targetRadius = item?.data.hasRings ? 10.5 : 8.8;
+    const targetRadius = item?.data.hasRings ? 10.5 : item?.data.isDwarf ? 7.2 : 8.8;
     if (item) {
       const pos = new THREE.Vector3();
       item.group.getWorldPosition(pos);
@@ -710,6 +727,7 @@ export class SceneManager {
    */
   public flyToGodsEye(systemId: string, planetId: string, duration = 1.6): void {
     this.state.godsEye = true;
+    this.state.activeStarSystemFeatureId = null;
     this.transitionToScale(ScaleLevel.PLANET, { systemId, planetId });
     if (!this.cameraCtrl) return;
     const item = this.starSystem.planets.find((p) => p.data.id === planetId);
@@ -742,6 +760,10 @@ export class SceneManager {
     this.state.activePreset = 'collision';
     this.state.activeSuperclusterId = null;
     this.state.activeMemberClusterId = null;
+    this.state.activeObservableStructureId = null;
+    this.state.activeGalaxyLandmarkId = null;
+    this.state.activeStarSystemFeatureId = null;
+    this.state.activeLocalGalaxyId = null;
     this.state.godsEye = false;
     this.state.currentScale = ScaleLevel.GALAXY_CLUSTER;
 
@@ -774,6 +796,7 @@ export class SceneManager {
     const sc = SUPERCLUSTERS.find((s) => s.id === superclusterId);
     if (!sc) return;
 
+    this.state.activeObservableStructureId = null;
     this.state.activeSuperclusterId = sc.id;
     this.state.activeMemberClusterId = null;
     this.state.activePreset = 'cosmic-web';
@@ -786,6 +809,41 @@ export class SceneManager {
     eventBus.emit({ type: 'OBJECT_SELECT', objectId: sc.id, scale: ScaleLevel.COSMIC_WEB });
   }
 
+  /** Select a large-scale structure inside the 93-Gly Observable Universe view. */
+  public focusObservableStructure(structureId: string): void {
+    const obs = OBSERVABLE_STRUCTURES.find((s) => s.id === structureId);
+    if (!obs) return;
+
+    if (obs.id === 'local_complex') {
+      this.state.activeObservableStructureId = null;
+      this.state.activeSuperclusterId = null;
+      this.state.activeMemberClusterId = null;
+      this.state.activePreset = 'cosmic-web';
+      this.transitionToScale(ScaleLevel.COSMIC_WEB);
+      this.cameraCtrl?.goToScale(ScaleLevel.COSMIC_WEB);
+      eventBus.emit({ type: 'OBJECT_SELECT', objectId: obs.id, scale: ScaleLevel.COSMIC_WEB });
+      return;
+    }
+
+    this.state.activeSuperclusterId = null;
+    this.state.activeMemberClusterId = null;
+    this.state.activeObservableStructureId = obs.id;
+    this.state.activePreset = 'god-eye';
+    this.transitionToScale(ScaleLevel.OBSERVABLE_UNIVERSE, { preserveSelection: true });
+
+    const pos = new THREE.Vector3(...obs.position);
+    const theta = pos.lengthSq() > 1 ? Math.atan2(pos.x, pos.z) : 0.55;
+    const phi = pos.lengthSq() > 1 ? Math.acos(THREE.MathUtils.clamp(pos.y / pos.length(), -0.85, 0.85)) : 0.96;
+    const target = pos.clone().multiplyScalar(0.45).applyEuler(this.observableUniverse.group.rotation);
+    const radius = obs.kind === 'horizon' ? 620 : 545;
+    this.cameraCtrl?.animateTo(theta, phi, radius, target);
+    eventBus.emit({
+      type: 'OBJECT_SELECT',
+      objectId: obs.id,
+      scale: ScaleLevel.OBSERVABLE_UNIVERSE,
+    });
+  }
+
   /** Select one member cluster and fly to its core. */
   public focusSuperclusterMember(superclusterId: string, memberId: string): void {
     const sc = SUPERCLUSTERS.find((s) => s.id === superclusterId);
@@ -794,6 +852,7 @@ export class SceneManager {
       : null;
     if (!sc || !node) return;
 
+    this.state.activeObservableStructureId = null;
     this.state.activeSuperclusterId = sc.id;
     this.state.activeMemberClusterId = node.member.id;
     this.state.activePreset = 'cosmic-web';
@@ -808,6 +867,127 @@ export class SceneManager {
     });
   }
 
+  /** Focus a galaxy inside Scale 2 (Local Group & Nearby Galaxies). */
+  public focusLocalGalaxy(galaxyId: string): void {
+    const g = GALAXIES.find((item) => item.id === galaxyId);
+    if (!g) return;
+
+    this.state.activeObservableStructureId = null;
+    this.state.activeSuperclusterId = null;
+    this.state.activeMemberClusterId = null;
+    this.state.activeGalaxyLandmarkId = null;
+    this.state.activeStarSystemFeatureId = null;
+    this.state.activeLocalGalaxyId = g.id;
+    this.state.activePreset = 'local-group';
+    this.transitionToScale(ScaleLevel.GALAXY_CLUSTER, { galaxyId: g.id, preserveSelection: true });
+
+    const target = new THREE.Vector3(...g.position).applyEuler(this.localGroup.group.rotation);
+    this.cameraCtrl?.animateTo(0.55, 0.96, 152, target);
+    eventBus.emit({
+      type: 'OBJECT_SELECT',
+      objectId: g.id,
+      scale: ScaleLevel.GALAXY_CLUSTER,
+    });
+  }
+
+  /** Focus a nebula, black hole, pulsar, bubble, cluster, or spiral arm inside Scale 3. */
+  public focusGalaxyLandmark(galaxyId: string, landmarkId: string): void {
+    const g = GALAXIES.find((item) => item.id === galaxyId);
+    const lm = g?.landmarks?.find((item) => item.id === landmarkId);
+    if (!g || !lm) return;
+
+    this.state.activeObservableStructureId = null;
+    this.state.activeSuperclusterId = null;
+    this.state.activeMemberClusterId = null;
+    this.state.activeStarSystemFeatureId = null;
+    this.state.activeLocalGalaxyId = null;
+    this.state.activeGalaxyLandmarkId = lm.id;
+    this.state.activePreset = g.id === 'milkyway' ? 'milky-way' : 'local-group';
+    this.transitionToScale(ScaleLevel.GALAXY, { galaxyId: g.id, preserveSelection: true });
+
+    const target = new THREE.Vector3(...lm.position).applyEuler(this.galaxy.group.rotation);
+    const hasXZ = Math.hypot(target.x, target.z) > 0.5;
+    const theta = hasXZ ? Math.atan2(target.x, target.z) + 0.35 : 0.45;
+    const phi = lm.category === 'bubble' ? 1.24 : 0.98;
+    const radius =
+      lm.category === 'arm'
+        ? 86
+        : lm.category === 'bubble'
+        ? 78
+        : lm.category === 'blackhole'
+        ? 72
+        : 74;
+    this.cameraCtrl?.animateTo(theta, phi, radius, target);
+    eventBus.emit({
+      type: 'OBJECT_SELECT',
+      objectId: lm.id,
+      scale: ScaleLevel.GALAXY,
+    });
+  }
+
+  /** Focus a spacecraft probe, comet, or star/belt feature inside Scale 4. */
+  public focusStarSystemFeature(systemId: string, featureId: string): void {
+    const sys = STAR_SYSTEMS_CATALOG[systemId];
+    if (!sys) return;
+
+    this.state.activeObservableStructureId = null;
+    this.state.activeSuperclusterId = null;
+    this.state.activeMemberClusterId = null;
+    this.state.activeGalaxyLandmarkId = null;
+    this.state.activeLocalGalaxyId = null;
+    this.state.activeStarSystemFeatureId = featureId;
+    this.state.activePreset = systemId === 'trappist' ? 'trappist' : 'solar';
+    this.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId, preserveSelection: true });
+
+    const probeItem = this.starSystem.probes.find((p) => p.data.id === featureId);
+    if (probeItem && this.cameraCtrl) {
+      const pos = new THREE.Vector3();
+      probeItem.group.getWorldPosition(pos);
+      const theta = Math.atan2(pos.x, pos.z) + 0.42;
+      this.cameraCtrl.animateTo(
+        theta,
+        1.02,
+        18,
+        pos,
+        1.15,
+        () => this.cameraCtrl?.trackObject(probeItem.group, false),
+        probeItem.group
+      );
+    } else if (featureId === 'solar_comet' && this.starSystem.comets[0] && this.cameraCtrl) {
+      const comet = this.starSystem.comets[0];
+      const pos = new THREE.Vector3();
+      comet.bodyGroup.getWorldPosition(pos);
+      this.cameraCtrl.animateTo(
+        0.75,
+        1.05,
+        16,
+        pos,
+        1.2,
+        () => this.cameraCtrl?.trackObject(comet.bodyGroup, false),
+        comet.bodyGroup
+      );
+    } else {
+      const radius =
+        featureId === 'oortCloud'
+          ? 118
+          : featureId === 'kuiperBelt'
+          ? 92
+          : sys.defaultCamera.radius;
+      this.cameraCtrl?.animateTo(
+        sys.defaultCamera.theta,
+        sys.defaultCamera.phi,
+        radius,
+        [0, 0, 0]
+      );
+    }
+
+    eventBus.emit({
+      type: 'OBJECT_SELECT',
+      objectId: featureId,
+      scale: ScaleLevel.STAR_SYSTEM,
+    });
+  }
+
   /** Raycast tap against interactive objects in the current scale. */
   public pickAt(
     clientX: number,
@@ -816,6 +996,7 @@ export class SceneManager {
     type: string;
     id: string;
     systemId?: string;
+    galaxyId?: string;
     superclusterId?: string;
     position?: THREE.Vector3;
   } | null {
@@ -851,6 +1032,7 @@ export class SceneManager {
       type: ud.pickType || 'object',
       id: ud.planetId || ud.galaxyId || ud.nodeId || ud.id || '',
       systemId: ud.systemId,
+      galaxyId: ud.galaxyId,
       superclusterId: ud.superclusterId,
       position: worldPos,
     };

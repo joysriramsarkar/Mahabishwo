@@ -40,8 +40,8 @@ export const SCALE_CONFIGS: ScaleConfig[] = [
     shortBn: 'মহাবিশ্ব',
     readoutBn: '~৯৩ বিলিয়ন আলোকবর্ষ',
     minZoom: 120,
-    maxZoom: 900,
-    defaultRadius: 430,
+    maxZoom: 1350,
+    defaultRadius: 960,
     defaultTheta: 0.55,
     defaultPhi: 0.96,
   },
@@ -149,6 +149,8 @@ export interface CameraPreset {
   planetId?: string;
   clusterId?: string;
   galaxyId?: string;
+  landmarkId?: string;
+  structureId?: string;
 }
 
 // ===================================================================
@@ -177,6 +179,27 @@ export interface MemberClusterData {
 }
 
 // Observable Universe Level
+export type ObservableStructureKind =
+  | 'local-complex'
+  | 'great-wall'
+  | 'lqg'
+  | 'supercluster-complex'
+  | 'cluster'
+  | 'void'
+  | 'horizon';
+
+export interface ObservableStructureData extends CosmicObjectBase {
+  kind: ObservableStructureKind;
+  distanceGly: number;
+  spanGly: number;
+  redshiftLabel: string;
+  evidence: 'OBS' | 'REC';
+  sourceUrl: string;
+  sourceName: string;
+  constellationBn?: string;
+  diameterMly?: number;
+}
+
 export interface SuperclusterData extends CosmicObjectBase {
   radiusMly: number;        // Radius in millions of light-years
   galaxyCount: number;      // Estimated galaxy count
@@ -191,24 +214,53 @@ export interface GalaxyClusterData extends CosmicObjectBase {
   radiusKly: number;        // Radius in thousands of light-years
   memberGalaxies: string[];
   dominantGalaxy?: string;
+  distanceMly?: number;
+  sourceUrl?: string;
+  sourceName?: string;
 }
 
 // Galaxy Level
+export type GalaxyMorphology =
+  | 'spiral'
+  | 'barred-spiral'
+  | 'elliptical'
+  | 'irregular'
+  | 'lenticular'
+  | 'dwarf'
+  | 'starburst';
+
 export interface GalaxyData extends CosmicObjectBase {
-  type: 'spiral' | 'barred-spiral' | 'elliptical' | 'irregular' | 'lenticular' | 'dwarf';
+  type: GalaxyMorphology;
   diameterKly: number;      // Diameter in thousands of light-years
   starCountBillions: number;
   ageBillionYears: number;
   hasBlackHole: boolean;
   blackHoleMassSolar?: number;
+  distanceMly?: number;
+  groupId?: string;
+  constellationBn?: string;
+  sourceUrl?: string;
+  sourceName?: string;
   starSystems?: StarSystemData[];
   landmarks?: GalaxyLandmark[];
 }
+
+export type GalaxyLandmarkCategory =
+  | 'blackhole'
+  | 'nebula'
+  | 'cluster'
+  | 'pulsar'
+  | 'arm'
+  | 'bubble'
+  | 'system';
 
 export interface GalaxyLandmark {
   id: string;
   label: string;
   labelBn: string;
+  category?: GalaxyLandmarkCategory;
+  radiusKly?: number;
+  distanceKly?: number;
   color: string;
   position: [number, number, number];
   camera?: Partial<CameraPreset>;
@@ -217,13 +269,37 @@ export interface GalaxyLandmark {
   stats: StatItem[];
   actionLabel?: string;
   actionLabelBn?: string;
-  actionType?: 'enterSystem' | 'focusPlanet' | 'enterGalaxy';
+  actionType?: 'enterSystem' | 'focusPlanet' | 'enterGalaxy' | 'focusLandmark';
   actionTarget?: string;
   sourceUrl: string;
   sourceName: string;
 }
 
 // Star System Level
+export interface ProbeData {
+  id: string;
+  name: string;
+  nameBn: string;
+  distanceLabel: string;
+  color: string;
+  orbitRadius: number;
+  angle: number;
+  inclination?: number;
+  description?: string;
+  descriptionBn: string;
+  agency?: string;
+  launchedYear?: number;
+  sourceName: string;
+  sourceUrl: string;
+}
+
+export type StarSystemKind =
+  | 'planetary'
+  | 'binary'
+  | 'pulsar'
+  | 'blackhole-binary'
+  | 'supergiant';
+
 export interface StarSystemData {
   id: string;
   name: string;
@@ -232,11 +308,19 @@ export interface StarSystemData {
   subtitleBn: string;
   description: string;
   descriptionBn: string;
+  systemKind?: StarSystemKind;
+  distanceLy?: number;
   star: StarData;
+  companionStar?: StarData;
   habitableZone?: { inner: number; outer: number };
   defaultCamera: { theta: number; phi: number; radius: number };
   planets: PlanetData[];
-  asteroidBelt?: { inner: number; outer: number; count: number };
+  dwarfPlanets?: PlanetData[];
+  probes?: ProbeData[];
+  asteroidBelt?: { inner: number; outer: number; count: number; labelBn?: string };
+  kuiperBelt?: { inner: number; outer: number; count: number; labelBn?: string };
+  oortCloud?: { radius: number; labelBn?: string };
+  debrisDisk?: { inner: number; outer: number; color: string; labelBn?: string };
   stats: StatItem[];
   sourceUrl: string;
   sourceName: string;
@@ -252,6 +336,17 @@ export interface StarData {
   temperature?: number;    // Kelvin
   spectralClass?: string;
   luminosity?: number;     // Solar luminosities
+  massSolar?: number;
+  kind?:
+    | 'main-sequence'
+    | 'red-dwarf'
+    | 'white-dwarf'
+    | 'red-supergiant'
+    | 'blue-supergiant'
+    | 'pulsar'
+    | 'black-hole';
+  orbitRadius?: number;
+  orbitPeriodDays?: number;
 }
 
 // Planet Level
@@ -280,6 +375,23 @@ export interface PlanetData {
   hasNightLights?: boolean;
   ringInner?: number;
   ringOuter?: number;
+  isDwarf?: boolean;
+  inclination?: number;
+  eccentricity?: number;
+  orbitPeriodDays?: number;
+  rotationPeriodDays?: number;
+  semiMajorAU?: number;
+  diameterKm?: number;
+  visualStyle?:
+    | 'lava'
+    | 'ice-plume'
+    | 'haze'
+    | 'volcanic'
+    | 'terrestrial'
+    | 'gas'
+    | 'ringed'
+    | 'dwarf-icy'
+    | 'dwarf-rocky';
   stats: StatItem[];
   sourceUrl: string;
   sourceName: string;
@@ -314,6 +426,14 @@ export interface AppState {
   /** Selected supercluster / member cluster for the cosmic-web detail panel. */
   activeSuperclusterId: string | null;
   activeMemberClusterId: string | null;
+  /** Selected distant large-scale structure in the Observable Universe view. */
+  activeObservableStructureId: string | null;
+  /** Selected landmark inside the active galaxy (Scale 3). */
+  activeGalaxyLandmarkId?: string | null;
+  /** Selected probe, dwarf planet, or exotic feature in the active star system (Scale 4). */
+  activeStarSystemFeatureId?: string | null;
+  /** Selected galaxy inside the Local Group / Nearby Galaxies view (Scale 2). */
+  activeLocalGalaxyId?: string | null;
   /** True while the camera is in the fully-lit "God's Eye" planet portrait. */
   godsEye: boolean;
   isPlaying: boolean;
@@ -408,6 +528,7 @@ export interface ProjectedPin {
   el: HTMLButtonElement;
   worldPos: THREE.Vector3;
   onClick: () => void;
-  kind?: 'supercluster' | 'member' | 'landmark';
+  kind?: 'supercluster' | 'member' | 'landmark' | 'dwarf' | 'probe' | 'galaxy' | 'nebula' | 'horizon';
+  priority?: number;
   yOffset?: number;
 }

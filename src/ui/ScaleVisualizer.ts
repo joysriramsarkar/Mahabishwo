@@ -6,42 +6,52 @@
 import { AppState, ScaleLevel, SCALE_CONFIGS } from '../core/types';
 import { CameraController } from '../core/CameraController';
 import { SceneManager } from '../core/SceneManager';
+import {
+  OBSERVABLE_STRUCTURES,
+  SUPERCLUSTERS,
+  GALAXIES,
+  STAR_SYSTEMS_CATALOG,
+  SOLAR_DWARF_PLANETS,
+  SOLAR_PROBES,
+  getSystemBodies,
+} from '../data/cosmicData';
+import { toBn } from '../utils/math';
 import { focusSoon, rememberFocus, restoreFocus, trapFocus } from '../utils/a11y';
 
 const LOG_METERS: Record<ScaleLevel, { exp: string; exampleBn: string; color: string }> = {
   [ScaleLevel.OBSERVABLE_UNIVERSE]: {
     exp: '10²⁶ মিটার',
-    exampleBn: '~৯৩ বিলিয়ন আলোকবর্ষ (মহাজাগতিক দিগন্ত ও CMB)',
+    exampleBn: `~৯৩ বিলিয়ন আলোকবর্ষ (${toBn(OBSERVABLE_STRUCTURES.length)} মহাকাঠামো: গ্রেট ওয়াল, LQG ও CMB)`,
     color: '#38bdf8',
   },
   [ScaleLevel.COSMIC_WEB]: {
     exp: '10²⁴ – 10²⁵ মিটার',
-    exampleBn: '~৫০ কোটি আলোকবর্ষ (ল্যানিয়াকিয়া ও কসমিক ফিলামেন্ট)',
+    exampleBn: `~৫০ কোটি আলোকবর্ষ (${toBn(SUPERCLUSTERS.length)} সুপারক্লাস্টার: ল্যানিয়াকিয়া, সরস্বতী, ভেলা)`,
     color: '#a855f7',
   },
   [ScaleLevel.GALAXY_CLUSTER]: {
     exp: '10²² – 10²³ মিটার',
-    exampleBn: '~১ কোটি আলোকবর্ষ (লোকাল গ্রুপ ও M31–আকাশগঙ্গা)',
+    exampleBn: `~১–৬ কোটি আলোকবর্ষ (${toBn(GALAXIES.length)} ছায়াপথ: M31, M87, সেন্টরাস এ, M51)`,
     color: '#818cf8',
   },
   [ScaleLevel.GALAXY]: {
     exp: '10²¹ মিটার',
-    exampleBn: '~১ লক্ষ আলোকবর্ষ (সর্পিল বাহু ও কেন্দ্রীয় ব্ল্যাক হোল)',
+    exampleBn: '~১ লক্ষ আলোকবর্ষ (১৬+ নীহারিকা, ফার্মি বাবল, পালসার ও Sgr A*)',
     color: '#60a5fa',
   },
   [ScaleLevel.STAR_SYSTEM]: {
     exp: '10¹² – 10¹⁶ মিটার',
-    exampleBn: '~১০০ AU – ওর্ট ক্লাউড (গ্রহ, কুইপার বেল্ট, ধূমকেতু)',
+    exampleBn: `${toBn(Object.keys(STAR_SYSTEMS_CATALOG).length)} নক্ষত্রমণ্ডল, ${toBn(SOLAR_DWARF_PLANETS.length)} বামন গ্রহ, ${toBn(SOLAR_PROBES.length)} প্রোব ও ওর্ট ক্লাউড`,
     color: '#fbbf24',
   },
   [ScaleLevel.PLANET]: {
     exp: '10⁷ মিটার',
-    exampleBn: '~১২,৭৪২ কিমি (পৃথিবী ও উপগ্রহ ব্যবস্থা)',
+    exampleBn: '~২,৪০০–১,৪০,০০০ কিমি (গ্রহ, বামন গ্রহ, আগ্নেয়গিরি, লাভা সাগর ও উপগ্রহ)',
     color: '#34d399',
   },
   [ScaleLevel.SURFACE]: {
     exp: '10⁶ মিটার',
-    exampleBn: '~১,০০০ কিমি (মেঘ, রাতের শহর, বায়ুমণ্ডলীয় বিক্ষেপণ)',
+    exampleBn: '~১,০০০ কিমি (মেঘ, মেরুজ্যোতি, রাতের শহর, ISS ও বায়ুমণ্ডল)',
     color: '#2dd4bf',
   },
 };
@@ -147,7 +157,17 @@ export class ScaleVisualizer {
         const level = Number(btn.dataset.scaleJump) as ScaleLevel;
         this.close();
         if (level === ScaleLevel.PLANET || level === ScaleLevel.SURFACE) {
-          this.sceneManager.flyToPlanet(this.state.activeSystemId || 'solar', this.state.activePlanetId || 'earth');
+          const sysId = this.state.activeSystemId || 'solar';
+          const sys = STAR_SYSTEMS_CATALOG[sysId];
+          const bodies = sys ? getSystemBodies(sys) : [];
+          if (bodies.length > 0) {
+            const pId = bodies.some((b) => b.id === this.state.activePlanetId)
+              ? this.state.activePlanetId
+              : bodies[0].id;
+            this.sceneManager.flyToPlanet(sysId, pId);
+          } else {
+            this.sceneManager.flyToPlanet('solar', 'earth');
+          }
         } else {
           this.sceneManager.transitionToScale(level);
           this.cameraCtrl.goToScale(level);

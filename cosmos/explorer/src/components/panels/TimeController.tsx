@@ -88,13 +88,19 @@ export function TimeController({ presentation = 'bar' }: { presentation?: 'bar' 
         />
         {MILESTONES.map((m) => {
           const p = 1 - Math.log10(1 + m.z) / Math.log10(1 + 1200);
+          const alignClass = p < 0.08
+            ? 'translate-x-0 text-left'
+            : p > 0.92
+              ? '-translate-x-full text-right'
+              : '-translate-x-1/2 text-center';
+          const tickAlign = p < 0.08 ? 'mr-auto' : p > 0.92 ? 'ml-auto' : 'mx-auto';
           return (
             <div
               key={m.label}
-              className="absolute top-0 -translate-x-1/2 text-center text-[9px] text-ink-muted"
+              className={`absolute top-0 text-[9px] text-ink-muted ${alignClass}`}
               style={{ left: `${p * 100}%` }}
             >
-              <div className="mx-auto h-2 w-0.5 bg-border-strong" />
+              <div className={`h-2 w-0.5 bg-border-strong ${tickAlign}`} />
               <div className="mt-0.5 whitespace-nowrap">{m.label}</div>
             </div>
           );

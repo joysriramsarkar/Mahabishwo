@@ -21,7 +21,8 @@ export function SearchPanel() {
   const choose = (id: string, object: CosmicObject) => {
     select(id);
     const position = positionForFrame(object, frame);
-    setCamera({ position: [position.x + 40, position.y + 30, position.z + 40], target: [position.x, position.y, position.z] });
+    const off = Math.max(40, (object.radiusMpc ?? 12) * 2.2);
+    setCamera({ position: [position.x + off, position.y + off * 0.7, position.z + off], target: [position.x, position.y, position.z] });
     setQ('');
     setActiveIndex(-1);
   };

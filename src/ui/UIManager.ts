@@ -67,6 +67,7 @@ export class UIManager {
 
     eventBus.on('OBJECT_SELECT', (event) => {
       if (event.type !== 'OBJECT_SELECT') return;
+      this.hud.update();
       this.labelsLayer.rebuild();
       this.infoPanel.update();
       syncDeepLink(this.state);
@@ -129,7 +130,7 @@ export class UIManager {
   private renderBottomNav(): void {
     const nav = document.getElementById('nav-bar')!;
     const pills = [
-      { id: 'god-eye', label: "🌌 God's Eye", cls: 'text-sky-200 hover:bg-sky-500/20 font-semibold', active: true },
+      { id: 'god-eye', label: '🌌 সম্পূর্ণ মহাবিশ্ব', cls: 'text-sky-200 hover:bg-sky-500/20 font-semibold', active: true },
       { id: 'cosmic-web', label: '🕸️ কসমিক ওয়েব', cls: 'text-slate-200 hover:bg-white/10' },
       { id: 'local-group', label: '🌀 লোকাল গ্রুপ', cls: 'text-slate-200 hover:bg-white/10' },
       { id: 'collision', label: '💥 গ্যালাক্সি সংঘর্ষ', cls: 'text-fuchsia-200 hover:bg-fuchsia-500/20 font-semibold' },
@@ -138,9 +139,12 @@ export class UIManager {
       { id: 'solar', label: '☀️ সৌরজগৎ', cls: 'text-amber-200 hover:bg-amber-500/20 font-semibold' },
       { id: 'earth', label: '🌍 পৃথিবী (HD)', cls: 'text-emerald-200 hover:bg-emerald-500/20 font-semibold' },
       { id: 'earth-gods-eye', label: "👁 গড'স আই ভিউ", cls: 'text-emerald-100 hover:bg-emerald-500/25 font-semibold' },
+      { id: 'pluto', label: '🪐 প্লুটো', cls: 'text-amber-100 hover:bg-amber-500/20' },
+      { id: 'crab-pulsar', label: '💫 পালসার', cls: 'text-sky-200 hover:bg-sky-500/20' },
       { id: 'proxima', label: '🔴 প্রক্সিমা b', cls: 'text-rose-200 hover:bg-rose-500/20' },
       { id: 'trappist', label: '🪐 ট্র্যাপিস্ট-১', cls: 'text-purple-200 hover:bg-purple-500/20' },
       { id: 'kepler186', label: '💠 কেপলার-১৮৬f', cls: 'text-cyan-200 hover:bg-cyan-500/20' },
+      { id: 'cancri55', label: '🌋 লাভা গ্রহ', cls: 'text-orange-200 hover:bg-orange-500/20' },
     ];
 
     nav.innerHTML = `
@@ -179,6 +183,10 @@ export class UIManager {
     this.state.activePreset = preset;
     this.state.activeSuperclusterId = null;
     this.state.activeMemberClusterId = null;
+    this.state.activeObservableStructureId = null;
+    this.state.activeGalaxyLandmarkId = null;
+    this.state.activeStarSystemFeatureId = null;
+    this.state.activeLocalGalaxyId = null;
     this.setActivePill(preset);
 
     switch (preset) {
@@ -202,6 +210,14 @@ export class UIManager {
         this.sceneManager.transitionToScale(ScaleLevel.GALAXY, { galaxyId: 'milkyway' });
         this.cameraCtrl.goToScale(ScaleLevel.GALAXY);
         break;
+      case 'andromeda':
+        this.sceneManager.transitionToScale(ScaleLevel.GALAXY, { galaxyId: 'andromeda' });
+        this.cameraCtrl.goToScale(ScaleLevel.GALAXY);
+        break;
+      case 'm87':
+        this.sceneManager.transitionToScale(ScaleLevel.GALAXY, { galaxyId: 'm87' });
+        this.cameraCtrl.goToScale(ScaleLevel.GALAXY);
+        break;
       case 'solar': {
         const sys = STAR_SYSTEMS_CATALOG.solar;
         this.sceneManager.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId: 'solar' });
@@ -215,6 +231,28 @@ export class UIManager {
         this.sceneManager.flyToGodsEye('solar', 'earth');
         Toasts.show("👁 গড'স আই — সম্পূর্ণ আলোকিত পৃথিবী", 2600);
         break;
+      case 'pluto':
+        this.sceneManager.flyToPlanet('solar', 'pluto');
+        break;
+      case 'ceres':
+        this.sceneManager.flyToPlanet('solar', 'ceres');
+        break;
+      case 'eris':
+        this.sceneManager.flyToPlanet('solar', 'eris');
+        break;
+      case 'crab-pulsar':
+      case 'sirius':
+      case 'betelgeuse':
+      case 'vega':
+      case 'cygnus-x1': {
+        const sysId = preset === 'crab-pulsar' ? 'crab_pulsar' : preset === 'cygnus-x1' ? 'cygnus_x1' : preset;
+        const sys = STAR_SYSTEMS_CATALOG[sysId];
+        if (sys) {
+          this.sceneManager.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId: sysId });
+          this.cameraCtrl.animateTo(sys.defaultCamera.theta, sys.defaultCamera.phi, sys.defaultCamera.radius, [0, 0, 0]);
+        }
+        break;
+      }
       case 'proxima':
         this.sceneManager.flyToPlanet('proxima', 'proxima_b');
         break;
@@ -227,9 +265,16 @@ export class UIManager {
       case 'kepler186':
         this.sceneManager.flyToPlanet('kepler186', 'k_f');
         break;
+      case 'cancri55':
+        this.sceneManager.flyToPlanet('cancri55', 'cancri55_e');
+        break;
+      case 'pegasi51':
+        this.sceneManager.flyToPlanet('pegasi51', 'pegasi51_b');
+        break;
     }
 
     syncDeepLink(this.state);
+    this.hud.update();
     this.infoPanel.update();
     this.labelsLayer.rebuild();
   }
@@ -387,11 +432,24 @@ export class UIManager {
   }
 
   public onScaleChange(_from: ScaleLevel, to: ScaleLevel): void {
-    // A supercluster focus deliberately crosses intermediate scales on its way
-    // to the cosmic web; don't drop the selection mid-flight.
-    if (to >= ScaleLevel.GALAXY_CLUSTER && !this.cameraCtrl.getIsTransitioning()) {
+    // A focus transition deliberately crosses intermediate scales on its way;
+    // don't drop the selection mid-flight.
+    const transitioning = this.cameraCtrl.getIsTransitioning();
+    if (to >= ScaleLevel.COSMIC_WEB && !transitioning) {
+      this.state.activeObservableStructureId = null;
+    }
+    if (to >= ScaleLevel.GALAXY_CLUSTER && !transitioning) {
       this.state.activeSuperclusterId = null;
       this.state.activeMemberClusterId = null;
+    }
+    if (to !== ScaleLevel.GALAXY_CLUSTER && !transitioning) {
+      this.state.activeLocalGalaxyId = null;
+    }
+    if (to !== ScaleLevel.GALAXY && !transitioning) {
+      this.state.activeGalaxyLandmarkId = null;
+    }
+    if (to !== ScaleLevel.STAR_SYSTEM && !transitioning) {
+      this.state.activeStarSystemFeatureId = null;
     }
     this.hud.update();
     this.infoPanel.update();
@@ -402,7 +460,12 @@ export class UIManager {
       [ScaleLevel.COSMIC_WEB]: 'cosmic-web',
       [ScaleLevel.GALAXY_CLUSTER]: 'local-group',
       [ScaleLevel.GALAXY]: 'milky-way',
-      [ScaleLevel.STAR_SYSTEM]: this.state.activeSystemId === 'trappist' ? 'trappist' : 'solar',
+      [ScaleLevel.STAR_SYSTEM]:
+        this.state.activeSystemId === 'trappist'
+          ? 'trappist'
+          : this.state.activeSystemId === 'crab_pulsar'
+          ? 'crab-pulsar'
+          : 'solar',
     };
     if (this.state.collisionMode) {
       this.setActivePill('collision');
@@ -410,8 +473,10 @@ export class UIManager {
       if (this.state.godsEye && this.state.activePlanetId === 'earth') {
         this.setActivePill('earth-gods-eye');
       } else if (this.state.activePlanetId === 'earth') this.setActivePill('earth');
+      else if (this.state.activePlanetId === 'pluto') this.setActivePill('pluto');
       else if (this.state.activePlanetId === 'proxima_b') this.setActivePill('proxima');
       else if (this.state.activePlanetId === 'k_f') this.setActivePill('kepler186');
+      else if (this.state.activePlanetId === 'cancri55_e') this.setActivePill('cancri55');
       else if (this.state.activeSystemId === 'trappist') this.setActivePill('trappist');
       else if (this.state.activeSystemId === 'solar') this.setActivePill('solar');
     } else if (presetByScale[to]) {
