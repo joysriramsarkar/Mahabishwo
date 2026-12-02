@@ -10,6 +10,7 @@ test('loads with extragalactic badge and 9-mode nav', async ({ page }) => {
 
 test('keyboard 1-9 switches view modes', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('button', { name: '৮ · Statistics Inspector' })).toBeVisible();
   await page.keyboard.press('8');
   await expect(page.getByText('Statistics & Physics Inspector')).toBeVisible();
   await page.keyboard.press('9');
@@ -40,6 +41,7 @@ test('frame toggle and caveat counter are visible', async ({ page }) => {
 
 test('comoving view shows unphysical-viewpoint banner', async ({ page }) => {
   await page.goto('/');
+  await expect(page.getByRole('button', { name: '৫ · Comoving Volume' })).toBeVisible();
   await page.keyboard.press('5');
   await expect(page.getByRole('alert')).toContainText('অভৌত দৃষ্টিকোণ');
 });
@@ -48,6 +50,7 @@ test('all desktop modes run without uncaught browser errors', async ({ page }) =
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
   await page.goto('/');
+  await expect(page.getByRole('button', { name: '১ · Cosmic Web / Light-cone 3D' })).toBeVisible();
   for (const key of ['1', '2', '3', '4', '5', '6', '7', '8', '9']) {
     await page.keyboard.press(key);
     await page.waitForTimeout(120);
@@ -72,6 +75,7 @@ test('Model Lab loads a real Arrow IPC tile and labels it SIM', async ({ page })
     headers: { 'X-Evidence': 'SIM' },
   }));
   await page.goto('/');
+  await expect(page.getByRole('button', { name: '৯ · Model Lab' })).toBeVisible();
   await page.keyboard.press('9');
   await page.getByRole('button', { name: 'Arrow tile লোড' }).click();
   await expect(page.getByText('লোডকৃত SIM বস্তু: 3')).toBeVisible();
