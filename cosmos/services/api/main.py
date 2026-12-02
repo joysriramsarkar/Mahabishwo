@@ -497,6 +497,7 @@ def region_milky_way():
         "globular_clusters": _read_dataset_json("milky-way/globular-clusters.json"),
         "satellite_galaxies": _read_dataset_json("milky-way/satellite-galaxies.json"),
         "landmarks": _read_dataset_json("milky-way/landmarks.json"),
+        "layers_and_census": _read_dataset_json("milky-way/layers-and-census.json"),
     }
 
 

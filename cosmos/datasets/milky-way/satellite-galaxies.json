@@ -6,6 +6,13 @@
     { "id": "smc", "name": "Small Magellanic Cloud", "raDeg": 13.158, "decDeg": -72.800, "distanceKpc": 62.44 },
     { "id": "sagittarius-dsph", "name": "Sagittarius dSph", "raDeg": 283.831, "decDeg": -30.545, "distanceKpc": 26.5 },
     { "id": "fornax-dsph", "name": "Fornax dSph", "raDeg": 39.997, "decDeg": -34.449, "distanceKpc": 147.0 },
-    { "id": "sculptor-dsph", "name": "Sculptor dSph", "raDeg": 15.039, "decDeg": -33.709, "distanceKpc": 83.9 }
-  ]
+    { "id": "sculptor-dsph", "name": "Sculptor dSph", "raDeg": 15.039, "decDeg": -33.709, "distanceKpc": 83.9 },
+    { "id": "draco-dsph", "name": "Draco dSph", "raDeg": 260.052, "decDeg": 57.915, "distanceKpc": 76.0 },
+    { "id": "ursa-minor-dsph", "name": "Ursa Minor dSph", "raDeg": 227.285, "decDeg": 67.223, "distanceKpc": 76.0 },
+    { "id": "carina-dsph", "name": "Carina dSph", "raDeg": 100.403, "decDeg": -50.966, "distanceKpc": 105.6 },
+    { "id": "sextans-dsph", "name": "Sextans dSph", "raDeg": 153.262, "decDeg": -1.615, "distanceKpc": 86.0 },
+    { "id": "draco-ii", "name": "Draco II", "raDeg": 238.198, "decDeg": 64.565, "distanceKpc": 21.5 },
+    { "id": "leo-t", "name": "Leo T", "raDeg": 143.722, "decDeg": 17.051, "distanceKpc": 417.0 }
+  ],
+  "catalogTotals": { "confirmedWithin420Kpc": 61, "extendedList": 68, "ultraFaintDwarfs": 48 }
 }

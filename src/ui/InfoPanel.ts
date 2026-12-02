@@ -36,6 +36,19 @@ import { eventBus } from '../core/EventBus';
 import { computeVisVivaSpeedKms } from '../physics/orbitalMechanics';
 import { evaluateMilkyWayRotation, computeMilkyWayRotationCurve } from '../physics/galacticDynamics';
 import { transformEquatorialCoordinates } from '../physics/coordinates';
+import {
+  MILKY_WAY_NINE_LAYERS,
+  MILKY_WAY_MEASUREMENT_COMPARISONS,
+  MILKY_WAY_TAXONOMY_DISTINCTIONS,
+  MILKY_WAY_BENGALI_STARS,
+  MILKY_WAY_CONSTELLATIONS_SUMMARY,
+  MILKY_WAY_INVENTORY_COUNTS,
+  MILKY_WAY_NEARBY_20LY_CENSUS,
+  MILKY_WAY_EXOPLANET_ARCHIVE,
+  MILKY_WAY_OUTSIDE_OBJECTS,
+  MILKY_WAY_UNCERTAINTIES_BN,
+  type MilkyWayLayerId,
+} from '../data/milkyWayCatalog';
 
 type L0EvidenceKind = 'OBS' | 'REC' | 'SIM' | 'VIS' | 'MODEL';
 
@@ -114,7 +127,9 @@ export class InfoPanel {
 
   private obsTab: 'all' | 'walls' | 'complexes' | 'voids' = 'all';
   private clusterTab: 'all' | 'local' | 'nearby' | 'groups' = 'all';
-  private galaxyTab: 'landmarks' | 'nebulae' | 'structure' | 'galaxies' = 'landmarks';
+  private galaxyTab: 'landmarks' | 'nebulae' | 'structure' | 'atlas' | 'galaxies' = 'landmarks';
+  private mwAtlasView: 'layers' | 'measurements' | 'taxonomy' | 'census' = 'layers';
+  private mwSelectedLayerId: MilkyWayLayerId = 'galaxy';
   private systemTab: 'planets' | 'dwarfs' | 'probes' | 'systems' = 'planets';
 
   constructor(state: AppState, cameraCtrl: CameraController, sceneManager: SceneManager) {
@@ -188,6 +203,7 @@ export class InfoPanel {
     let filterTabs: Array<{ id: string; label: string; active: boolean; onSelect: () => void }> = [];
     let godsEye: { host: string; planetId: string; color: string } | null = null;
     let extraTopHtml = '';
+    let extraBottomHtml = '';
     let badgePill = '';
     let moonList: MoonData[] = [];
     let telemetryPlanet: { systemId: string; planetId: string } | null = null;
@@ -552,6 +568,19 @@ export class InfoPanel {
                 },
               ]
             : []),
+          ...(mw.id === 'milkyway'
+            ? [
+                {
+                  id: 'atlas',
+                  label: '৯-স্তর ও তথ্যকোষ',
+                  active: this.galaxyTab === 'atlas',
+                  onSelect: () => {
+                    this.galaxyTab = 'atlas';
+                    this.update();
+                  },
+                },
+              ]
+            : []),
           {
             id: 'galaxies',
             label: 'অন্য ছায়াপথ ও মণ্ডল',
@@ -563,7 +592,11 @@ export class InfoPanel {
           },
         ];
 
-        if (this.galaxyTab === 'galaxies') {
+        if (this.galaxyTab === 'atlas' && mw.id === 'milkyway') {
+          listTitle = 'আকাশগঙ্গা ৯-স্তর ডিজিটাল মডেল ও বিশ্বকোষ';
+          listItems = [];
+          extraBottomHtml = this.renderMilkyWayAtlasHtml();
+        } else if (this.galaxyTab === 'galaxies') {
           listTitle = 'ছায়াপথ ও নক্ষত্রমণ্ডল নেভিগেশন';
           listItems = [
             {
@@ -957,12 +990,16 @@ export class InfoPanel {
       ${moonsHtml}
 
       ${
-        listItems.length > 0 || filterTabs.length > 0
+        listItems.length > 0 || filterTabs.length > 0 || extraBottomHtml
           ? `
         <div class="mt-4 pt-3 border-t border-white/10">
           <div class="text-[11px] font-semibold text-sky-300 mb-2">${listTitle}</div>
           ${tabsHtml}
-          <div class="space-y-1.5 max-h-52 overflow-y-auto custom-scroll pr-0.5">${listHtml}</div>
+          ${
+            extraBottomHtml
+              ? `<div class="space-y-2.5 max-h-72 overflow-y-auto custom-scroll pr-0.5">${extraBottomHtml}</div>`
+              : `<div class="space-y-1.5 max-h-52 overflow-y-auto custom-scroll pr-0.5">${listHtml}</div>`
+          }
         </div>
       `
           : ''
@@ -1003,6 +1040,8 @@ export class InfoPanel {
         listItems[idx]?.onClick();
       });
     });
+
+    this.bindMilkyWayAtlasEvents();
   }
 
   // ------------------------------------------------------------------
@@ -1818,5 +1857,283 @@ export class InfoPanel {
     setRow('#tele-distance', distText);
     setRow('#tele-speed', `${toBn(speed.toFixed(2))} কিমি/সে`);
     setRow('#tele-clock', clockText);
+  }
+
+  private renderMilkyWayAtlasHtml(): string {
+    const viewButtons: Array<{ id: InfoPanel['mwAtlasView']; label: string }> = [
+      { id: 'layers', label: '৯-স্তর (১–৯)' },
+      { id: 'measurements', label: 'মাপ ও বিতর্ক' },
+      { id: 'taxonomy', label: 'মণ্ডল vs ব্যবস্থা' },
+      { id: 'census', label: 'শুমারি ও বাইরে' },
+    ];
+
+    const subNavHtml = `
+      <div class="flex flex-wrap gap-1">
+        ${viewButtons
+          .map(
+            (v) => `
+          <button type="button" data-atlas-view="${v.id}"
+            class="mw-atlas-view-btn px-2 py-0.5 rounded-lg text-[10px] font-medium border transition ${
+              this.mwAtlasView === v.id
+                ? 'bg-indigo-500/35 border-indigo-400/60 text-white'
+                : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+            }">
+            ${v.label}
+          </button>`
+          )
+          .join('')}
+      </div>
+    `;
+
+    let bodyHtml = '';
+
+    if (this.mwAtlasView === 'layers') {
+      const layer =
+        MILKY_WAY_NINE_LAYERS.find((l) => l.id === this.mwSelectedLayerId) || MILKY_WAY_NINE_LAYERS[0];
+      const layerSelector = `
+        <div class="grid grid-cols-3 gap-1">
+          ${MILKY_WAY_NINE_LAYERS.map(
+            (l) => `
+            <button type="button" data-layer-id="${l.id}"
+              class="mw-layer-chip px-1.5 py-1 rounded-lg text-[10px] text-left border truncate transition ${
+                l.id === layer.id
+                  ? 'bg-sky-500/30 border-sky-400/60 text-white font-semibold'
+                  : 'bg-white/5 border-white/10 text-slate-300 hover:bg-white/10'
+              }">
+              ${toBn(l.order)}. ${l.titleBn.replace(/^স্তর\s*[০-৯]+:\s*/, '').split('(')[0].trim()}
+            </button>`
+          ).join('')}
+        </div>
+      `;
+
+      const layerStats = layer.statsBn
+        .map(
+          (s) => `
+          <div class="bg-white/[0.04] border border-white/10 rounded-lg px-2 py-1">
+            <div class="text-[9.5px] text-slate-400">${s.label}</div>
+            <div class="text-[10.5px] font-semibold text-white">${s.value}</div>
+          </div>`
+        )
+        .join('');
+
+      const objCards = layer.objects
+        .map(
+          (obj) => `
+          <div class="bg-white/5 border border-white/10 rounded-xl p-2 space-y-1">
+            <div class="flex items-start justify-between gap-2">
+              <div class="min-w-0">
+                <div class="flex items-center gap-1.5">
+                  <span class="w-2 h-2 rounded-full shrink-0" style="background:${obj.color}; box-shadow:0 0 8px ${obj.color}"></span>
+                  <span class="text-[11px] font-semibold text-white leading-snug">${obj.nameBn}</span>
+                </div>
+                <div class="text-[10px] text-sky-300/90 mt-0.5">${obj.sublabelBn}</div>
+              </div>
+              <span class="px-1 py-0.5 rounded text-[9px] font-mono border border-white/15 bg-white/5 text-slate-200 shrink-0">${obj.evidence}</span>
+            </div>
+            <p class="text-[10px] text-slate-300 leading-snug">${obj.detailBn}</p>
+            ${
+              obj.jumpKind && obj.jumpTarget
+                ? `<button type="button" data-jump-kind="${obj.jumpKind}" data-jump-target="${obj.jumpTarget}"
+                    class="mw-atlas-jump w-full py-1 rounded-lg text-[10px] font-semibold bg-sky-500/20 border border-sky-400/40 text-sky-100 hover:bg-sky-500/35 transition">
+                    3D দৃশ্যে দেখুন ↗
+                  </button>`
+                : ''
+            }
+          </div>`
+        )
+        .join('');
+
+      bodyHtml = `
+        ${layerSelector}
+        <div class="rounded-xl border border-sky-400/25 bg-sky-500/10 p-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <div class="text-[11px] font-bold text-white">${layer.titleBn}</div>
+              <div class="text-[9.5px] text-sky-300">${layer.titleEn} · ${layer.badgeBn}</div>
+            </div>
+            <span class="px-1.5 py-0.5 rounded text-[9px] font-mono border border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shrink-0">${layer.evidence}</span>
+          </div>
+          <p class="text-[10.5px] text-slate-200 leading-snug">${layer.summaryBn}</p>
+          <div class="grid grid-cols-1 gap-1">${layerStats}</div>
+          <p class="text-[9.5px] text-slate-400 leading-snug">${layer.provenanceNoteBn}</p>
+        </div>
+        <div class="space-y-1.5">${objCards}</div>
+      `;
+    } else if (this.mwAtlasView === 'measurements') {
+      bodyHtml = `
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-semibold text-amber-200">ভিন্ন পদ্ধতিতে আকাশগঙ্গার পরিমাপ ও সাম্প্রতিক আবিষ্কার</div>
+          ${MILKY_WAY_MEASUREMENT_COMPARISONS.map(
+            (m) => `
+            <div class="bg-white/5 border border-white/10 rounded-xl p-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[10.5px] font-semibold text-white">${m.categoryBn} · ${m.sourceBn}</span>
+                <span class="text-[9px] font-mono px-1 rounded bg-white/10 text-sky-200 shrink-0">${m.evidence}</span>
+              </div>
+              <div class="text-[11px] font-semibold text-amber-200 mt-0.5">${m.valueBn}</div>
+              <div class="text-[10px] text-slate-300 mt-0.5 leading-snug">${m.noteBn}</div>
+            </div>`
+          ).join('')}
+        </div>
+        <div class="space-y-1 pt-1">
+          <div class="text-[10px] font-semibold text-sky-200">সংখ্যায় সম্পূর্ণ ইনভেন্টরি</div>
+          ${MILKY_WAY_INVENTORY_COUNTS.map(
+            (inv) => `
+            <div class="bg-white/[0.04] border border-white/10 rounded-lg px-2 py-1.5 text-[10px]">
+              <div class="flex justify-between gap-2">
+                <span class="font-semibold text-white">${inv.labelBn}</span>
+                <span class="text-sky-300 font-mono">${inv.estimateBn}</span>
+              </div>
+              <div class="text-slate-400 mt-0.5">নিশ্চিত / মাপা: ${inv.confirmedBn}</div>
+            </div>`
+          ).join('')}
+        </div>
+      `;
+    } else if (this.mwAtlasView === 'taxonomy') {
+      bodyHtml = `
+        <div class="space-y-1.5">
+          <div class="text-[10px] font-semibold text-rose-200">গুরুত্বপূর্ণ নিয়ম: নক্ষত্রব্যবস্থা, নক্ষত্রগুচ্ছ ও নক্ষত্রমণ্ডল এক নয়</div>
+          ${MILKY_WAY_TAXONOMY_DISTINCTIONS.map(
+            (t) => `
+            <div class="bg-white/5 border border-white/10 rounded-xl p-2 space-y-0.5">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-bold text-white">${t.titleBn}</span>
+                <span class="px-1.5 py-0.5 rounded text-[9px] ${
+                  t.gravityBound ? 'bg-emerald-500/20 text-emerald-200' : 'bg-amber-500/20 text-amber-200'
+                }">${t.gravityBound ? 'মহাকর্ষীয়' : 'আকাশ-নকশা'}</span>
+              </div>
+              <div class="text-[10px] text-sky-300">${t.countBn}</div>
+              <p class="text-[10px] text-slate-300 leading-snug">${t.summaryBn}</p>
+              <div class="text-[9.5px] text-slate-400">উদাহরণ: ${t.examplesBn}</div>
+            </div>`
+          ).join('')}
+        </div>
+        <div class="rounded-xl bg-white/[0.04] border border-white/10 p-2 space-y-1">
+          <div class="text-[10.5px] font-semibold text-purple-200">IAU-র ${toBn(MILKY_WAY_CONSTELLATIONS_SUMMARY.totalIau)}টি নক্ষত্রমণ্ডল (Delporte ${toBn(MILKY_WAY_CONSTELLATIONS_SUMMARY.adoptedYear)}/${toBn(MILKY_WAY_CONSTELLATIONS_SUMMARY.publishedYear)})</div>
+          <p class="text-[10px] text-slate-300">${MILKY_WAY_CONSTELLATIONS_SUMMARY.breakdownBn}</p>
+          <p class="text-[9.5px] text-slate-400">${MILKY_WAY_CONSTELLATIONS_SUMMARY.nakedEyeCatalogBn}</p>
+          <div class="space-y-1 pt-1">
+            ${MILKY_WAY_CONSTELLATIONS_SUMMARY.sampleConstellations.map(
+              (c) => `
+              <div class="text-[10px] flex justify-between gap-2 border-b border-white/5 pb-0.5 last:border-b-0">
+                <span class="font-semibold text-white shrink-0">${c.bn} (${c.en})</span>
+                <span class="text-slate-300 text-right truncate">${c.highlightsBn}</span>
+              </div>`
+            ).join('')}
+          </div>
+        </div>
+        <div class="rounded-xl bg-white/[0.04] border border-white/10 p-2 space-y-1">
+          <div class="text-[10.5px] font-semibold text-amber-200">উজ্জ্বল তারার প্রচলিত বাংলা নাম</div>
+          ${MILKY_WAY_BENGALI_STARS.map(
+            (st) => `
+            <div class="flex items-center justify-between gap-2 text-[10px] border-b border-white/5 pb-1 last:border-b-0">
+              <div class="min-w-0">
+                <span class="font-semibold text-white">${st.bn}</span>
+                <span class="text-slate-400"> (${st.en} · ${st.distanceBn})</span>
+                <div class="text-[9.5px] text-slate-400 truncate">${st.noteBn}</div>
+              </div>
+              ${
+                st.systemId
+                  ? `<button type="button" data-jump-kind="system" data-jump-target="${st.systemId}"
+                      class="mw-atlas-jump px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/40 text-sky-100 text-[9.5px] shrink-0">
+                      মণ্ডল ↗
+                    </button>`
+                  : ''
+              }
+            </div>`
+          ).join('')}
+        </div>
+      `;
+    } else {
+      bodyHtml = `
+        <div class="rounded-xl bg-white/5 border border-white/10 p-2 space-y-1">
+          <div class="text-[10.5px] font-semibold text-sky-200">২০ আলোকবর্ষের মধ্যে নক্ষত্র শুমারি (৯৫ তন্ত্রে ১৩৩ বস্তু)</div>
+          ${MILKY_WAY_NEARBY_20LY_CENSUS.map(
+            (row) => `
+            <div class="flex justify-between gap-2 text-[10px] border-b border-white/5 pb-1 last:border-b-0">
+              <div>
+                <div class="font-semibold text-white">${row.typeBn}</div>
+                <div class="text-[9.5px] text-slate-400">${row.noteBn}</div>
+              </div>
+              <span class="font-mono font-bold text-amber-200 shrink-0">${toBn(row.count)}টি</span>
+            </div>`
+          ).join('')}
+        </div>
+        <div class="rounded-xl bg-sky-500/10 border border-sky-400/25 p-2 space-y-1">
+          <div class="text-[10.5px] font-semibold text-sky-200">বহির্গ্রহ ও এক্সোমুন (${MILKY_WAY_EXOPLANET_ARCHIVE.snapshotDateBn})</div>
+          <div class="text-[10px] text-white">নিশ্চিত: ${toBn(MILKY_WAY_EXOPLANET_ARCHIVE.confirmedTotal.toLocaleString('en-IN'))}টি · Kepler ${toBn(MILKY_WAY_EXOPLANET_ARCHIVE.keplerCount.toLocaleString('en-IN'))} · TESS ${toBn(MILKY_WAY_EXOPLANET_ARCHIVE.tessCount.toLocaleString('en-IN'))} (প্রার্থী ${toBn(MILKY_WAY_EXOPLANET_ARCHIVE.tessCandidates.toLocaleString('en-IN'))})</div>
+          <p class="text-[10px] text-slate-300 leading-snug">${MILKY_WAY_EXOPLANET_ARCHIVE.exomoonNoteBn}</p>
+        </div>
+        <div class="rounded-xl bg-white/5 border border-white/10 p-2 space-y-1">
+          <div class="text-[10.5px] font-semibold text-purple-200">আকাশগঙ্গার বাইরে যেসব বস্তু (গুলিয়ে ফেলবেন না)</div>
+          ${MILKY_WAY_OUTSIDE_OBJECTS.map(
+            (o) => `
+            <div class="text-[10px] border-b border-white/5 pb-1 last:border-b-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-semibold text-white">${o.nameBn}</span>
+                ${
+                  o.galaxyId
+                    ? `<button type="button" data-jump-kind="local-galaxy" data-jump-target="${o.galaxyId}"
+                        class="mw-atlas-jump px-1.5 py-0.5 rounded bg-purple-500/20 border border-purple-400/40 text-purple-100 text-[9.5px] shrink-0">
+                        দেখুন ↗
+                      </button>`
+                    : ''
+                }
+              </div>
+              <div class="text-[9.5px] text-sky-300">${o.locationBn}</div>
+              <p class="text-[9.5px] text-slate-300 leading-snug">${o.whyImportantBn}</p>
+            </div>`
+          ).join('')}
+        </div>
+        <div class="rounded-xl bg-amber-500/10 border border-amber-400/25 p-2 space-y-1">
+          <div class="text-[10.5px] font-semibold text-amber-200">সীমাবদ্ধতা ও বৈজ্ঞানিক অনিশ্চয়তা</div>
+          <ul class="space-y-1 text-[10px] text-slate-200 list-disc pl-3.5">
+            ${MILKY_WAY_UNCERTAINTIES_BN.map((u) => `<li>${u}</li>`).join('')}
+          </ul>
+        </div>
+      `;
+    }
+
+    return `${subNavHtml}${bodyHtml}`;
+  }
+
+  private bindMilkyWayAtlasEvents(): void {
+    this.container.querySelectorAll<HTMLElement>('.mw-atlas-view-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const view = btn.dataset.atlasView as InfoPanel['mwAtlasView'] | undefined;
+        if (!view || view === this.mwAtlasView) return;
+        this.mwAtlasView = view;
+        this.update();
+      });
+    });
+
+    this.container.querySelectorAll<HTMLElement>('.mw-layer-chip').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const layerId = btn.dataset.layerId as MilkyWayLayerId | undefined;
+        if (!layerId || layerId === this.mwSelectedLayerId) return;
+        this.mwSelectedLayerId = layerId;
+        this.update();
+      });
+    });
+
+    this.container.querySelectorAll<HTMLElement>('.mw-atlas-jump').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const kind = btn.dataset.jumpKind;
+        const target = btn.dataset.jumpTarget;
+        if (!kind || !target) return;
+
+        if (kind === 'landmark') {
+          this.sceneManager.focusGalaxyLandmark('milkyway', target);
+        } else if (kind === 'system') {
+          const sys = STAR_SYSTEMS_CATALOG[target];
+          if (!sys) return;
+          this.sceneManager.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId: sys.id });
+          this.cameraCtrl.animateTo(sys.defaultCamera.theta, sys.defaultCamera.phi, sys.defaultCamera.radius, [0, 0, 0]);
+        } else if (kind === 'local-galaxy') {
+          this.sceneManager.transitionToScale(ScaleLevel.GALAXY, { galaxyId: target });
+          this.cameraCtrl.goToScale(ScaleLevel.GALAXY);
+        }
+      });
+    });
   }
 }

@@ -5,6 +5,11 @@
     { "id": "ngc-5139", "name": "Omega Centauri (NGC 5139)", "raDeg": 201.697, "decDeg": -47.479, "distanceKpc": 5.43, "massSolar": 3.64e6 },
     { "id": "ngc-104", "name": "47 Tucanae (NGC 104)", "raDeg": 6.024, "decDeg": -72.081, "distanceKpc": 4.52, "massSolar": 8.95e5 },
     { "id": "ngc-6205", "name": "M13 (Hercules Globular Cluster)", "raDeg": 250.422, "decDeg": 36.460, "distanceKpc": 7.42, "massSolar": 5.45e5 },
-    { "id": "ngc-5904", "name": "M5 (NGC 5904)", "raDeg": 229.638, "decDeg": 2.081, "distanceKpc": 7.48, "massSolar": 3.94e5 }
-  ]
+    { "id": "ngc-5904", "name": "M5 (NGC 5904)", "raDeg": 229.638, "decDeg": 2.081, "distanceKpc": 7.48, "massSolar": 3.94e5 },
+    { "id": "ngc-6121", "name": "M4 (Spider Globular Cluster)", "raDeg": 245.897, "decDeg": -26.526, "distanceKpc": 1.85, "massSolar": 9.69e4 },
+    { "id": "ngc-6656", "name": "M22 (Sagittarius Cluster)", "raDeg": 279.100, "decDeg": -23.905, "distanceKpc": 3.30, "massSolar": 4.16e5 },
+    { "id": "ngc-7078", "name": "M15 (Pegasus Cluster)", "raDeg": 322.493, "decDeg": 12.167, "distanceKpc": 10.71, "massSolar": 6.33e5 },
+    { "id": "ngc-6715", "name": "M54 (Sagittarius Core Cluster)", "raDeg": 283.764, "decDeg": -30.480, "distanceKpc": 26.28, "massSolar": 1.78e6 }
+  ],
+  "catalogTotals": { "confirmedMin": 150, "detailedCatalog": 201, "clustersWithPulsars": 46 }
 }

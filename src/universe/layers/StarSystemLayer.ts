@@ -740,9 +740,10 @@ export class StarSystemLayer implements SceneLayer {
       compGroup.position.set(startPos.x, 0, startPos.z);
       this.exoticGroup.add(compGroup);
 
-      const compHot = cs.kind === 'white-dwarf' ? '#ffffff' : '#f0f9ff';
-      const compMid = cs.kind === 'white-dwarf' ? '#bae6fd' : '#60a5fa';
-      const compCool = cs.kind === 'white-dwarf' ? '#38bdf8' : '#1d4ed8';
+      const compIsRed = cs.kind === 'red-dwarf' || cs.kind === 'red-supergiant';
+      const compHot = cs.kind === 'white-dwarf' ? '#ffffff' : compIsRed ? '#fecdd3' : '#f0f9ff';
+      const compMid = cs.kind === 'white-dwarf' ? '#bae6fd' : compIsRed ? '#ef4444' : '#60a5fa';
+      const compCool = cs.kind === 'white-dwarf' ? '#38bdf8' : compIsRed ? '#7f1d1d' : '#1d4ed8';
       const compMat = new THREE.ShaderMaterial({
         vertexShader: SUN_VERTEX,
         fragmentShader: SUN_FRAGMENT,

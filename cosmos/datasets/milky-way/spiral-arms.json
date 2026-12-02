@@ -6,6 +6,9 @@
     { "id": "perseus", "name": "Perseus Arm", "nameBn": "পার্সিয়াস বাহু", "pitchAngleDeg": 9.5, "role": "major" },
     { "id": "sagittarius-carina", "name": "Sagittarius-Carina Arm", "nameBn": "ধনু-ক্যারিনা বাহু", "pitchAngleDeg": 17.1, "role": "minor" },
     { "id": "norma-outer", "name": "Norma-Outer Arm", "nameBn": "নরমা-আউটার বাহু", "pitchAngleDeg": 13.8, "role": "major" },
-    { "id": "orion-spur", "name": "Orion Spur (Local Arm)", "nameBn": "কালপুরুষ শাখা (স্থানীয় বাহু)", "pitchAngleDeg": 11.4, "role": "spur" }
-  ]
+    { "id": "orion-spur", "name": "Orion Spur (Local Arm)", "nameBn": "কালপুরুষ শাখা (স্থানীয় বাহু)", "pitchAngleDeg": 11.4, "role": "spur" },
+    { "id": "near-3kpc", "name": "Near 3-kpc Arm", "nameBn": "নিয়ার ৩-কেপিসি অভ্যন্তরীণ বাহু", "pitchAngleDeg": null, "role": "inner" },
+    { "id": "far-3kpc", "name": "Far 3-kpc Arm", "nameBn": "ফার ৩-কেপিসি অভ্যন্তরীণ বাহু", "pitchAngleDeg": null, "role": "inner" }
+  ],
+  "notes2026": "Chandra & XMM-Newton (2026) GRB light-echo analysis places Perseus and Outer spiral arms ~10% farther out with arm breaks detected by NASA/JPL."
 }

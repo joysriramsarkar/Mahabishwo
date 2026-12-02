@@ -893,6 +893,198 @@ export const EXTRA_STAR_SYSTEMS: Record<string, StarSystemData> = {
     sourceName: 'NASA JWST — 55 Cancri e',
     sourceUrl: 'https://science.nasa.gov/exoplanet-catalog/55-cancri-e/',
   },
+
+  kepler16: {
+    id: 'kepler16',
+    name: 'Kepler-16AB (Circumbinary System)',
+    nameBn: 'কেপলার-১৬ (দুই সূর্যের গ্রহ · ট্যাটুইন)',
+    subtitle: '245 Light-years • Real Tatooine Circumbinary Exoplanet',
+    subtitleBn: '২৪৫ আলোকবর্ষ দূরে • দুই নক্ষত্রকে ঘিরে ঘূর্ণায়মান গ্রহ Kepler-16b',
+    description:
+      'A K-dwarf (0.69 M☉) and M-dwarf (0.20 M☉) orbiting each other every 41.1 days, encircled by Saturn-mass gas giant Kepler-16b—the first confirmed circumbinary planet.',
+    descriptionBn:
+      'একটি কমলা ও একটি লাল বামন তারার যুগল ব্যবস্থা, যাদের দুজনকে একসাথে কেন্দ্র করে প্রতি ২২৮.৮ দিনে শনি-সদৃশ গ্রহ Kepler-16b ঘুরছে (বাস্তবের "ট্যাটুইন")।',
+    systemKind: 'binary',
+    distanceLy: 245,
+    star: {
+      name: 'Kepler-16A (K-Dwarf)',
+      nameBn: 'কেপলার-১৬ A (K-বামন)',
+      radius: 4.1,
+      color: '#fdba74',
+      glowColor: '#f59e0b',
+      textureType: 'sun_yellow',
+      temperature: 4450,
+      spectralClass: 'K6V',
+      luminosity: 0.148,
+      massSolar: 0.69,
+      kind: 'main-sequence',
+    },
+    companionStar: {
+      name: 'Kepler-16B (Red Dwarf)',
+      nameBn: 'কেপলার-১৬ B (M-বামন)',
+      radius: 2.1,
+      color: '#ef4444',
+      glowColor: '#dc2626',
+      textureType: 'sun_red',
+      temperature: 3311,
+      spectralClass: 'M4V',
+      luminosity: 0.005,
+      massSolar: 0.203,
+      kind: 'red-dwarf',
+      orbitRadius: 9.2,
+      orbitPeriodDays: 41.079,
+    },
+    habitableZone: { inner: 18.0, outer: 27.0 },
+    defaultCamera: { theta: 0.75, phi: 1.0, radius: 46 },
+    planets: [
+      {
+        id: 'kepler16_b',
+        name: 'Kepler-16b',
+        nameBn: 'কেপলার-১৬ b (দুই সূর্যের গ্রহ)',
+        shortName: 'Kepler-16b',
+        shortNameBn: '☀️☀️ 16b',
+        orbitRadius: 23.0,
+        radius: 1.95,
+        speed: 0.28,
+        tilt: 0.05,
+        rotSpeed: 0.55,
+        textureType: 'saturn',
+        color: '#f59e0b',
+        atmosphereColor: '#fcd34d',
+        subtitle: 'Circumbinary Saturn-class planet orbiting two suns',
+        subtitleBn: 'আকাশে দুটি সূর্য দেখা যায় এমন প্রথম আবিষ্কৃত গ্রহ',
+        description:
+          'Cold Saturn-mass gas-rock world (~0.33 M_J, 0.75 R_J) orbiting just inside the outer edge of Kepler-16’s habitable zone every 228.8 days.',
+        descriptionBn:
+          'দুটি নক্ষত্রের যৌথ কেন্দ্রকে প্রদক্ষিণকারী শীতল গ্যাস-পাথুরে গ্রহ (~০.৩৩ বৃহস্পতি ভর); এর আকাশে দুটি সূর্য উদয়-অস্ত যায়।',
+        orbitPeriodDays: 228.776,
+        eccentricity: 0.0069,
+        rotationPeriodDays: 0.65,
+        semiMajorAU: 0.7048,
+        diameterKm: 107800,
+        visualStyle: 'gas',
+        stats: [
+          { label: 'ভর', value: '~০.৩৩ বৃহস্পতি-ভর' },
+          { label: 'কক্ষপথ কাল', value: '২২৮.৮ দিন' },
+          { label: 'দূরত্ব (a)', value: '০.৭০৫ AU (বাইনারি-বেষ্টিত)' },
+          { label: 'নক্ষত্রযুগল', value: 'Kepler-16 A + B (৪১.১ দিন)' },
+        ],
+        sourceName: 'NASA Exoplanet Catalog — Kepler-16b',
+        sourceUrl: 'https://science.nasa.gov/exoplanet-catalog/kepler-16b/',
+      },
+    ],
+    stats: [
+      { label: 'দূরত্ব', value: '~২৪৫ আলোকবর্ষ' },
+      { label: 'নক্ষত্র', value: 'দ্বৈত তারা (০.৬৯ + ০.২০ M☉)' },
+      { label: 'গ্রহ', value: 'Kepler-16b (সার্কামবাইনারি)' },
+    ],
+    sourceName: 'NASA Kepler — Kepler-16AB',
+    sourceUrl: 'https://science.nasa.gov/exoplanet-catalog/kepler-16b/',
+  },
+
+  k2_18: {
+    id: 'k2_18',
+    name: 'K2-18 System (Sub-Neptune / Hycean)',
+    nameBn: 'K2-18 মণ্ডল (জলময় Sub-Neptune জগৎ)',
+    subtitle: '124 Light-years • JWST Hycean World Candidate K2-18b',
+    subtitleBn: '১২৪ আলোকবর্ষ দূরে • সম্ভাব্য মহাসাগর-আবৃত K2-18b বহির্গ্রহ',
+    description:
+      'Red dwarf host orbited by Sub-Neptune K2-18b inside its habitable zone, where JWST detected carbon dioxide and methane in a hydrogen-rich atmosphere.',
+    descriptionBn:
+      'লাল বামন তারার বাসযোগ্য অঞ্চলে অবস্থিত Sub-Neptune শ্রেণির গ্রহ K2-18b; JWST এখানে মিথেন ও CO₂ শনাক্ত করেছে এবং সম্ভাব্য DMS জৈব-স্বাক্ষর নিয়ে গবেষণা চলছে।',
+    systemKind: 'planetary',
+    distanceLy: 124,
+    star: {
+      name: 'K2-18 (M2.5V Red Dwarf)',
+      nameBn: 'K2-18 (M2.5V লাল বামন)',
+      radius: 3.8,
+      color: '#f87171',
+      glowColor: '#ef4444',
+      textureType: 'sun_red',
+      temperature: 3457,
+      spectralClass: 'M2.5V',
+      luminosity: 0.023,
+      massSolar: 0.495,
+      kind: 'red-dwarf',
+    },
+    habitableZone: { inner: 16.0, outer: 24.5 },
+    defaultCamera: { theta: 0.72, phi: 0.98, radius: 40 },
+    planets: [
+      {
+        id: 'k2_18_c',
+        name: 'K2-18 c',
+        nameBn: 'K2-18 c (অভ্যন্তরীণ সুপার-আর্থ)',
+        shortName: 'K2-18 c',
+        shortNameBn: 'K2-18 c',
+        orbitRadius: 11.2,
+        radius: 1.15,
+        speed: 0.85,
+        tilt: 0.03,
+        rotSpeed: 0.4,
+        textureType: 'mars',
+        color: '#fb923c',
+        subtitle: 'Warm inner super-Earth (9.0-day orbit)',
+        subtitleBn: '৯ দিনে প্রদক্ষিণকারী উষ্ণ সুপার-আর্থ',
+        description: 'Inner ~5.6-Earth-mass planet orbiting close to the red dwarf host.',
+        descriptionBn: 'নক্ষত্রের কাছাকাছি ৯ দিনে আবর্তিত উষ্ণ পাথুরে-গ্যাসীয় গ্রহ।',
+        orbitPeriodDays: 8.962,
+        eccentricity: 0.04,
+        rotationPeriodDays: 8.962,
+        semiMajorAU: 0.067,
+        diameterKm: 30000,
+        visualStyle: 'terrestrial',
+        stats: [
+          { label: 'ভর', value: '~৫.৬ M⊕' },
+          { label: 'কক্ষপথ কাল', value: '৮.৯৬ দিন' },
+        ],
+        sourceName: 'NASA Exoplanet Catalog — K2-18 c',
+        sourceUrl: 'https://science.nasa.gov/exoplanet-catalog/k2-18-c/',
+      },
+      {
+        id: 'k2_18_b',
+        name: 'K2-18 b',
+        nameBn: 'K2-18 b (সম্ভাব্য জলজগৎ)',
+        shortName: 'K2-18 b',
+        shortNameBn: '💧 K2-18 b',
+        orbitRadius: 19.6,
+        radius: 1.65,
+        speed: 0.42,
+        tilt: 0.04,
+        rotSpeed: 0.35,
+        textureType: 'earth',
+        color: '#38bdf8',
+        atmosphereColor: '#7dd3fc',
+        hasClouds: true,
+        subtitle: 'Habitable-zone Hycean / Sub-Neptune candidate (JWST)',
+        subtitleBn: 'JWST-এ CH₄ ও CO₂ শনাক্ত; সম্ভাব্য জলজগৎ (DMS বিতর্কিত)',
+        description:
+          '2.61-Earth-radius, 8.63-Earth-mass Sub-Neptune receiving Earth-like insolation; JWST NIRISS/NIRSpec revealed methane & CO₂ above a possible global ocean.',
+        descriptionBn:
+          'পৃথিবীর ~৮.৬ গুণ ভরের Sub-Neptune—বাসযোগ্য অঞ্চলে প্রদক্ষিণ করে; JWST এখানে বায়ুমণ্ডলীয় মিথেন-কার্বন ডাই অক্সাইড শনাক্ত করেছে।',
+        orbitPeriodDays: 32.94,
+        eccentricity: 0.09,
+        rotationPeriodDays: 32.94,
+        semiMajorAU: 0.1591,
+        diameterKm: 33250,
+        visualStyle: 'terrestrial',
+        stats: [
+          { label: 'ভর / ব্যাসার্ধ', value: '~৮.৬ M⊕ / ২.৬১ R⊕' },
+          { label: 'কক্ষপথ কাল', value: '৩২.৯ দিন (বাসযোগ্য অঞ্চল)' },
+          { label: 'বায়ুমণ্ডল (JWST)', value: 'H₂-সমৃদ্ধ · CH₄ ও CO₂' },
+          { label: 'বৈজ্ঞানিক স্থিতি', value: 'DMS জৈব-স্বাক্ষর বিতর্কিত' },
+        ],
+        sourceName: 'NASA JWST — K2-18 b',
+        sourceUrl: 'https://science.nasa.gov/exoplanet-catalog/k2-18-b/',
+      },
+    ],
+    stats: [
+      { label: 'দূরত্ব', value: '~১২৪ আলোকবর্ষ (Leo)' },
+      { label: 'পরিচিত গ্রহ', value: '২টি (b ও c)' },
+      { label: 'আলোচিত বিষয়', value: 'K2-18b সম্ভাব্য Hycean জলজগৎ' },
+    ],
+    sourceName: 'NASA JWST & Exoplanet Archive — K2-18',
+    sourceUrl: 'https://science.nasa.gov/exoplanet-catalog/k2-18-b/',
+  },
 };
 
 export const EXTRA_ORBIT_PERIOD_DAYS: Record<string, number> = {
@@ -907,6 +1099,9 @@ export const EXTRA_ORBIT_PERIOD_DAYS: Record<string, number> = {
   cancri55_c: 44.3989,
   cancri55_f: 259.88,
   cancri55_d: 5574.2,
+  kepler16_b: 228.776,
+  k2_18_c: 8.962,
+  k2_18_b: 32.94,
 };
 
 export const EXTRA_ORBIT_ECCENTRICITY: Record<string, number> = {
@@ -921,6 +1116,9 @@ export const EXTRA_ORBIT_ECCENTRICITY: Record<string, number> = {
   cancri55_c: 0.086,
   cancri55_f: 0.08,
   cancri55_d: 0.13,
+  kepler16_b: 0.0069,
+  k2_18_c: 0.04,
+  k2_18_b: 0.09,
 };
 
 export const EXTRA_ROTATION_PERIOD_DAYS: Record<string, number> = {
@@ -935,6 +1133,9 @@ export const EXTRA_ROTATION_PERIOD_DAYS: Record<string, number> = {
   cancri55_c: 0.6,
   cancri55_f: 0.65,
   cancri55_d: 0.45,
+  kepler16_b: 0.65,
+  k2_18_c: 8.962,
+  k2_18_b: 32.94,
 };
 
 export const EXTRA_SEMI_MAJOR_AU: Record<string, number> = {
@@ -949,6 +1150,9 @@ export const EXTRA_SEMI_MAJOR_AU: Record<string, number> = {
   cancri55_c: 0.2373,
   cancri55_f: 0.7708,
   cancri55_d: 5.957,
+  kepler16_b: 0.7048,
+  k2_18_c: 0.067,
+  k2_18_b: 0.1591,
 };
 
 export const EXTRA_STAR_MASS_SOLAR: Record<string, number> = {
@@ -959,6 +1163,8 @@ export const EXTRA_STAR_MASS_SOLAR: Record<string, number> = {
   cygnus_x1: 21.2,
   pegasi51: 1.11,
   cancri55: 0.905,
+  kepler16: 0.893,
+  k2_18: 0.495,
 };
 
 export const EXTRA_PLANET_DIAMETER_KM: Record<string, number> = {
@@ -973,6 +1179,9 @@ export const EXTRA_PLANET_DIAMETER_KM: Record<string, number> = {
   cancri55_c: 94000,
   cancri55_f: 102000,
   cancri55_d: 144000,
+  kepler16_b: 107800,
+  k2_18_c: 30000,
+  k2_18_b: 33250,
 };
 
 export interface CometData {

@@ -310,6 +310,7 @@ export class GalaxyLayer implements SceneLayer {
   private jetGroup = new THREE.Group();
   private dustGroup = new THREE.Group();
   private haloGroup = new THREE.Group();
+  private darkMatterGroup = new THREE.Group();
   private lifecycleGroup = new THREE.Group();
   private lifecycleMat: THREE.ShaderMaterial | null = null;
   private blackHoleGroup = new THREE.Group();
@@ -348,6 +349,7 @@ export class GalaxyLayer implements SceneLayer {
     this.jetGroup = new THREE.Group();
     this.dustGroup = new THREE.Group();
     this.haloGroup = new THREE.Group();
+    this.darkMatterGroup = new THREE.Group();
     this.lifecycleGroup = new THREE.Group();
     this.blackHoleGroup = new THREE.Group();
     this.snGroup = new THREE.Group();
@@ -544,7 +546,14 @@ export class GalaxyLayer implements SceneLayer {
         const angle = arm.offset + winding + (gaussianRandom(rand) * scatter) / Math.max(8, r);
         x = Math.cos(angle) * r + gaussianRandom(rand) * 1.0;
         z = Math.sin(angle) * r + gaussianRandom(rand) * 1.0;
-        y = gaussianRandom(rand) * (0.46 + 1.45 * Math.exp(-r / 14));
+        // Milky Way Thin (~700 ly) + Thick (~3,000 ly) disk plus outer Galactic Warp
+        const isThick = isMW && rand() < 0.14;
+        const baseY = gaussianRandom(rand) * (isThick ? 1.55 : 0.46 + 1.45 * Math.exp(-r / 14));
+        const warpY =
+          isMW && r > 32
+            ? Math.sin(angle - 0.8) * ((r - 32) / Math.max(1, diskExtent - 32)) * 2.5
+            : 0;
+        y = baseY + warpY;
 
         const tRad = Math.min(1, r / diskExtent);
         if (arm.major) {
@@ -862,25 +871,113 @@ export class GalaxyLayer implements SceneLayer {
         new THREE.LineBasicMaterial({
           color: '#c084fc',
           transparent: true,
-          opacity: 0.22,
+          opacity: 0.24,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
       );
       this.haloGroup.add(streamLine);
 
-      // Distant Magellanic Cloud halo wisps (LMC & SMC relative direction in southern halo)
-      const lmcWisp = createGlowSprite('#f472b6', 9.2, 0.26, '#e0f2fe');
+      // Gaia-Enceladus retrograde merger stream & GD-1 thin halo stream
+      const gePts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 32; i++) {
+        const ang = -0.35 + (i / 32) * Math.PI * 1.35;
+        const r = 24 + Math.cos(ang * 2) * 3.0;
+        gePts.push(new THREE.Vector3(Math.cos(ang) * r, Math.sin(ang * 1.2) * 13.5, Math.sin(ang) * r * 0.85));
+      }
+      const geCurve = new THREE.CatmullRomCurve3(gePts, false);
+      const geLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(geCurve.getPoints(90)),
+        new THREE.LineBasicMaterial({
+          color: '#38bdf8',
+          transparent: true,
+          opacity: 0.22,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      this.haloGroup.add(geLine);
+
+      // Central Molecular Zone (CMZ) inner gas ring + Near/Far 3-kpc expanding inner arm arcs
+      const cmzRing = createOrbitLine(2.6, '#fb923c', 0.34, 96, 0);
+      cmzRing.position.y = 0.06;
+      this.nebulaGroup.add(cmzRing);
+
+      [-1, 1].forEach((side) => {
+        const arcPts: THREE.Vector3[] = [];
+        for (let i = 0; i <= 24; i++) {
+          const t = i / 24;
+          const baseA = side > 0 ? barAngle - 0.1 : barAngle + Math.PI - 0.1;
+          const a = baseA + t * 1.45;
+          const rr = 9.5 + t * 4.0;
+          arcPts.push(new THREE.Vector3(Math.cos(a) * rr, 0.08, Math.sin(a) * rr));
+        }
+        const armLine = new THREE.Line(
+          new THREE.BufferGeometry().setFromPoints(arcPts),
+          new THREE.LineBasicMaterial({
+            color: '#f59e0b',
+            transparent: true,
+            opacity: 0.3,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          })
+        );
+        this.haloGroup.add(armLine);
+      });
+
+      // Radcliffe Wave (~9,000 ly sinusoidal gas filament) & Local Bubble ring around Solar System
+      const radPts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 28; i++) {
+        const t = (i / 28) * 2 - 1;
+        radPts.push(
+          new THREE.Vector3(
+            18.8 + t * 4.5,
+            0.35 + Math.sin(t * Math.PI * 1.5) * 0.65,
+            21.6 + t * 2.2
+          )
+        );
+      }
+      const radCurve = new THREE.CatmullRomCurve3(radPts, false);
+      const radLine = new THREE.Line(
+        new THREE.BufferGeometry().setFromPoints(radCurve.getPoints(72)),
+        new THREE.LineBasicMaterial({
+          color: '#22d3ee',
+          transparent: true,
+          opacity: 0.48,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      this.nebulaGroup.add(radLine);
+
+      const localBubble = createOrbitLine(2.1, '#22d3ee', 0.28, 64, 0);
+      localBubble.position.copy(SOLAR_GALACTIC_POS);
+      this.haloGroup.add(localBubble);
+
+      // Distant Magellanic Cloud & Dwarf Satellite halo wisps (LMC, SMC, Sagittarius dSph, Fornax, Sculptor)
+      const lmcWisp = createGlowSprite('#f472b6', 9.2, 0.28, '#e0f2fe');
       lmcWisp.position.set(22, -32, 34);
       this.haloGroup.add(lmcWisp);
-      const smcWisp = createGlowSprite('#38bdf8', 5.8, 0.22, '#e0f2fe');
+      const smcWisp = createGlowSprite('#38bdf8', 5.8, 0.24, '#e0f2fe');
       smcWisp.position.set(14, -36, 42);
       this.haloGroup.add(smcWisp);
+      const sgrCore = createGlowSprite('#c084fc', 4.6, 0.34, '#fde68a');
+      sgrCore.position.set(-26.5, 17.5, -13.5);
+      this.haloGroup.add(sgrCore);
+      const fornaxWisp = createGlowSprite('#cbd5e1', 4.2, 0.2, '#f8fafc');
+      fornaxWisp.position.set(-34, -26, 28);
+      this.haloGroup.add(fornaxWisp);
     }
+
+    // 4b. Toggleable NFW Dark Matter Halo (~952 kly - 1 Mly envelope, ~85-90%+ mass)
+    this.buildDarkMatterHalo(diskExtent, rand);
 
     this.haloGroup.userData.evidence = 'VIS';
     this.dustGroup.userData.evidence = 'VIS';
+    this.darkMatterGroup.userData.evidence = 'REC';
+    this.darkMatterGroup.userData.evidenceLabel = 'REC · NFW ডার্ক ম্যাটার হ্যালো';
     this.group.add(this.haloGroup);
+    this.group.add(this.darkMatterGroup);
 
     // 5. Central Supermassive Black Hole (Sgr A*, M31-P3, M87* 6.5B M☉, Cen A*, M51, M104)
     const hasFeaturedBH = !isIrregular && !isM33 && !isStarburst;
@@ -1066,11 +1163,53 @@ export class GalaxyLayer implements SceneLayer {
           colB = '#ec4899';
           colC = '#fef08a';
           size = 5.2;
+        } else if (lm.id === 'cmz_sgr_b2') {
+          colA = '#f59e0b';
+          colB = '#fb923c';
+          colC = '#fef08a';
+          size = 4.8;
+        } else if (lm.id === 'radcliffe_wave') {
+          colA = '#22d3ee';
+          colB = '#38bdf8';
+          colC = '#e0f2fe';
+          size = 4.6;
+        } else if (lm.id === 'cassiopeia_a') {
+          colA = '#fb7185';
+          colB = '#22d3ee';
+          colC = '#fde68a';
+          size = 4.8;
+        } else if (lm.id === 'boomerang_nebula') {
+          colA = '#06b6d4';
+          colB = '#67e8f9';
+          colC = '#f0f9ff';
+          size = 3.6;
+        } else if (lm.id === 'ring_nebula_m57') {
+          colA = '#22d3ee';
+          colB = '#f59e0b';
+          colC = '#f8fafc';
+          size = 3.4;
         } else if (lm.id === 'lmc_tarantula' || lm.id === 'm33_ngc604') {
           colA = '#f472b6';
           colB = '#38bdf8';
           colC = '#fffbeb';
           size = 8.4;
+        }
+
+        // Special dark dust patch for Coalsack Dark Nebula
+        if (lm.id === 'coalsack_nebula') {
+          const dustMat = new THREE.MeshBasicMaterial({
+            map: TextureFactory.getDustTexture(31),
+            transparent: true,
+            opacity: 0.72,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          const patch = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 4.4), dustMat);
+          patch.position.copy(pos);
+          patch.rotation.x = -Math.PI / 2 + 0.14;
+          patch.rotation.z = 0.6;
+          this.dustGroup.add(patch);
+          return;
         }
 
         // Crossed 3D volumetric planes backed by pre-baked RGBA DataTextures (zero per-pixel fbm3 overhead)
@@ -1102,14 +1241,16 @@ export class GalaxyLayer implements SceneLayer {
         coreGlow.position.copy(pos);
         this.nebulaGroup.add(coreGlow);
 
-        // Veil Nebula ionized filamentary shock ring
-        if (lm.id === 'veil_nebula') {
+        // Veil Nebula or Cassiopeia A / Ring Nebula M57 ionized filamentary shock ring
+        if (lm.id === 'veil_nebula' || lm.id === 'cassiopeia_a' || lm.id === 'ring_nebula_m57') {
+          const innerR = lm.id === 'ring_nebula_m57' ? 0.95 : 1.7;
+          const outerR = lm.id === 'ring_nebula_m57' ? 1.45 : 2.25;
           const arc = new THREE.Mesh(
-            new THREE.RingGeometry(1.7, 2.25, 48),
+            new THREE.RingGeometry(innerR, outerR, 48),
             new THREE.MeshBasicMaterial({
-              color: '#38bdf8',
+              color: lm.id === 'cassiopeia_a' ? '#fb7185' : '#38bdf8',
               transparent: true,
-              opacity: 0.42,
+              opacity: 0.48,
               side: THREE.DoubleSide,
               blending: THREE.AdditiveBlending,
               depthWrite: false,
@@ -1189,10 +1330,16 @@ export class GalaxyLayer implements SceneLayer {
         const glow = createGlowSprite(lm.color, isOpen ? 4.4 : 3.8, isOpen ? 0.42 : 0.58, '#ffffff');
         glow.position.copy(pos);
         this.haloGroup.add(glow);
-      } else if (lm.category === 'blackhole' && galaxyId === 'milkyway' && lm.id === 'cygnus_x1_mw') {
-        const cygGlow = createGlowSprite('#a855f7', 3.4, 0.72, '#e0f2fe');
-        cygGlow.position.copy(pos);
-        this.nebulaGroup.add(cygGlow);
+      } else if (lm.category === 'blackhole' && galaxyId === 'milkyway') {
+        if (lm.id === 'cygnus_x1_mw' || lm.id === 'gaia_bh3') {
+          const cygGlow = createGlowSprite(lm.color, lm.id === 'gaia_bh3' ? 3.2 : 3.4, 0.72, '#e0f2fe');
+          cygGlow.position.copy(pos);
+          this.nebulaGroup.add(cygGlow);
+        } else if (lm.id === 's2_star') {
+          const s2Glow = createGlowSprite('#fde047', 2.4, 0.75, '#ffffff');
+          s2Glow.position.copy(pos);
+          this.haloGroup.add(s2Glow);
+        }
       } else if (lm.id === 'lmc_n44') {
         const n44Tex = getPrebakedNebulaDataTexture('lmc_n44', '#22d3ee', '#f472b6', '#e0f2fe', 9.7);
         const n44 = new THREE.Mesh(
@@ -1211,6 +1358,44 @@ export class GalaxyLayer implements SceneLayer {
         this.nebulaGroup.add(n44);
       }
     });
+  }
+
+  /** Toggleable NFW Dark Matter Halo (~952 kly - 1 Mly envelope surrounding the disk). */
+  private buildDarkMatterHalo(diskExtent: number, rand: () => number): void {
+    const outerR = diskExtent * 1.52;
+    const dmData = buildStarData(650, () => {
+      // Pseudo-NFW radial density profile concentrated inward yet enveloping outer disk
+      const r = outerR * (0.28 + 0.72 * Math.pow(rand(), 1.35));
+      const th = rand() * Math.PI * 2;
+      const ph = Math.acos(2 * rand() - 1);
+      return {
+        pos: [
+          r * Math.sin(ph) * Math.cos(th),
+          r * Math.cos(ph) * 0.92,
+          r * Math.sin(ph) * Math.sin(th),
+        ],
+        color: new THREE.Color('#818cf8').lerp(new THREE.Color('#6366f1'), rand() * 0.7),
+        size: 0.55 + rand() * 0.65,
+        seed: rand(),
+      };
+    });
+    const dmPts = createStarPoints(dmData, 0.55);
+    this.animatedMaterials.push(dmPts.material);
+    this.darkMatterGroup.add(dmPts.points);
+
+    const dmShell = new THREE.Mesh(
+      new THREE.SphereGeometry(outerR, 32, 24),
+      new THREE.MeshBasicMaterial({
+        color: '#6366f1',
+        transparent: true,
+        opacity: 0.038,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        wireframe: true,
+      })
+    );
+    dmShell.scale.set(1.0, 0.92, 1.0);
+    this.darkMatterGroup.add(dmShell);
   }
 
   /** Milky Way Fermi Gamma-ray Bubbles: ultra-soft translucent lobes above & below Sgr A*. */
@@ -1405,6 +1590,7 @@ export class GalaxyLayer implements SceneLayer {
     this.jetGroup.visible = state.layers.nebulae || state.layers.halo;
     this.dustGroup.visible = state.layers.dustLanes;
     this.haloGroup.visible = state.layers.halo;
+    this.darkMatterGroup.visible = state.layers.darkMatter;
     if (this.orbitRing) this.orbitRing.visible = state.layers.orbits;
   }
 

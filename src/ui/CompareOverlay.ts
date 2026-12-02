@@ -235,6 +235,52 @@ export class CompareOverlay {
       });
     }
 
+    const carina = (GALAXY_LANDMARKS_BY_ID.milkyway ?? []).find((l) => l.id === 'carina_nebula');
+    if (carina) {
+      list.push({
+        id: carina.id,
+        nameBn: carina.labelBn,
+        nameEn: carina.label,
+        groupBn: 'আকাশগঙ্গার নীহারিকা',
+        color: carina.color,
+        sizeValue: 0.3,
+        sizeUnitBn: 'হাজার আলোকবর্ষ',
+        metrics: [
+          { label: 'ব্যাস', value: '~৩০০ আলোকবর্ষ' },
+          { label: 'দূরত্ব', value: '~৭,৭৬০–৮,৫০০ আ.ব.' },
+          { label: 'উল্লেখযোগ্য তারা', value: 'Eta Carinae (~১০০ M☉)' },
+          { label: 'স্তর', value: 'Nebula Layer (OBS)' },
+        ],
+        navigate: () => {
+          this.close();
+          this.sceneManager.focusGalaxyLandmark('milkyway', 'carina_nebula');
+        },
+      });
+    }
+
+    const omega = (GALAXY_LANDMARKS_BY_ID.milkyway ?? []).find((l) => l.id === 'omega_centauri');
+    if (omega) {
+      list.push({
+        id: omega.id,
+        nameBn: omega.labelBn,
+        nameEn: omega.label,
+        groupBn: 'আকাশগঙ্গার নক্ষত্রগুচ্ছ',
+        color: omega.color,
+        sizeValue: 0.172,
+        sizeUnitBn: 'হাজার আলোকবর্ষ',
+        metrics: [
+          { label: 'ব্যাস', value: '~১৭২ আলোকবর্ষ' },
+          { label: 'নক্ষত্র সংখ্যা', value: '~১ কোটি (বৃহত্তম)' },
+          { label: 'দূরত্ব', value: '~১৫,৮০০–১৭,৭০০ আ.ব.' },
+          { label: 'ধরন', value: 'গ্লোবুলার ক্লাস্টার' },
+        ],
+        navigate: () => {
+          this.close();
+          this.sceneManager.focusGalaxyLandmark('milkyway', 'omega_centauri');
+        },
+      });
+    }
+
     this.items = list;
   }
 

@@ -24,7 +24,9 @@ def test_region_milky_way_and_local_group_endpoints():
     mw_data = mw.json()
     assert mw_data["region"] == "milky-way"
     assert mw_data["galaxy"]["id"] == "milky-way"
-    assert len(mw_data["spiral_arms"]["arms"]) >= 4
+    assert len(mw_data["spiral_arms"]["arms"]) >= 6
+    assert len(mw_data["layers_and_census"]["nineLayers"]) == 9
+    assert mw_data["layers_and_census"]["exoplanetArchive"]["confirmedPlanets"] == 6473
 
     lg = client.get("/v1/regions/local-group")
     assert lg.status_code == 200

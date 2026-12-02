@@ -36,5 +36,20 @@
       "scaleRadiusKpc": 19.6,
       "concentration": 11.2
     }
+  },
+  "alternativeMassEstimates": [
+    { "label": "Virial Mass (2019)", "valueSolar": 1.54e12, "evidence": "REC", "note": "Extended virial cutoff radius" },
+    { "label": "Gaia DR3 Rotation Curve (2023)", "valueSolar": 2.06e11, "evidence": "REC", "note": "Declining outer circular velocity fit" },
+    { "label": "DESI Survey (2026, 80 kpc / total)", "valueSolar": 1.2e12, "enclosed80KpcSolar": 6.4e11, "evidence": "REC", "note": "DESI halo tracers" }
+  ],
+  "morphologyDimensions": {
+    "visibleDiskDiameterLy": 100000,
+    "extendedDiskDiameterLy": 200000,
+    "thinDiskHeightLy": 700,
+    "thickDiskHeightLy": 3000,
+    "stellarHaloDiameterLy": 300000,
+    "darkMatterHaloExtentLy": 952000,
+    "warpWobblePeriodMyr": [600, 700],
+    "cosmicYearMyr": [225, 250]
   }
 }

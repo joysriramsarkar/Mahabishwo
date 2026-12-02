@@ -237,11 +237,15 @@ export class LabelsLayer {
         const isSelectedLm = this.state.activeGalaxyLandmarkId === lm.id;
         const prio = isSelectedLm
           ? 100
-          : lm.category === 'blackhole' || lm.category === 'bubble'
-          ? 92
+          : lm.id === 'sgr_a' || lm.id === 'm31_double_nucleus' || lm.id === 'm87_star_bh'
+          ? 96
+          : lm.category === 'bubble'
+          ? 90
+          : lm.id === 'orion_nebula' || lm.id === 'carina_nebula' || lm.id === 'crab_nebula' || lm.id === 'cygnus_x1_mw'
+          ? 82
           : lm.category === 'nebula' || lm.category === 'pulsar'
-          ? 78
-          : 66;
+          ? 68
+          : 60;
         this.addPin(
           lm.id,
           lm.labelBn,

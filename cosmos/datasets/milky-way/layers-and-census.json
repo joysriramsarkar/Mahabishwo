@@ -1,0 +1,60 @@
+{
+  "evidence": "OBS",
+  "source": "Merged Milky Way Plan (NASA Exoplanet Archive 2026-11-19 / Gaia DR3 / IAU / Chandra 2026)",
+  "nineLayers": [
+    "Galaxy",
+    "Region",
+    "Cluster",
+    "StarSystem",
+    "Planetary",
+    "Nebula",
+    "CompactObjects",
+    "SatelliteGalaxy",
+    "CosmicEnvironment"
+  ],
+  "taxonomyRule": "Star Systems (gravitationally bound), Star Clusters (physical 3D groups), and IAU Constellations (88 sky-projection areas) are kept strictly distinct.",
+  "constellations": {
+    "iauTotal": 88,
+    "adoptedYear": 1928,
+    "publishedYear": 1930,
+    "milkyWayBandCount": 30,
+    "breakdown": { "animals": 42, "inanimateObjects": 28, "charactersMythology": 16, "naturalFeatures": 2 }
+  },
+  "nearby20LyCensus": {
+    "systems": 95,
+    "totalObjects": 133,
+    "redDwarfs": 78,
+    "mainSequence": 25,
+    "whiteDwarfs": 6,
+    "brownDwarfs": 20,
+    "subBrownOrRogue": 4
+  },
+  "exoplanetArchive": {
+    "snapshotDate": "2026-11-19",
+    "confirmedPlanets": 6473,
+    "keplerConfirmed": 2787,
+    "tessConfirmed": 1027,
+    "tessCandidates": 8175,
+    "confirmedExomoons": 0,
+    "exomoonCandidates": ["Kepler-1625b-i", "Kepler-1708b-i"]
+  },
+  "stellarRemnantsEstimate": {
+    "whiteDwarfs": 10000000000,
+    "neutronStars": 1000000000,
+    "knownPulsarsMin": 3000,
+    "knownMagnetars": 30,
+    "stellarBlackHolesEstimate": 100000000,
+    "supermassiveBlackHoles": 1
+  },
+  "stellarStreams": [
+    "Sagittarius Stellar Stream",
+    "Gaia-Enceladus",
+    "Helmi Streams",
+    "GD-1 Stream",
+    "Orphan Stream",
+    "Shakti",
+    "Shiva",
+    "Virgo Stellar Stream"
+  ],
+  "interstellarVisitorsAndRunaways": ["1I/'Oumuamua (2017)", "2I/Borisov (2019)", "3I/ATLAS (2025)", "S5-HVS1 (~1,700 km/s)"]
+}
