@@ -34,7 +34,7 @@ import {
 import { toBn } from '../utils/math';
 import { eventBus } from '../core/EventBus';
 import { computeVisVivaSpeedKms } from '../physics/orbitalMechanics';
-import { evaluateMilkyWayRotation } from '../physics/galacticDynamics';
+import { evaluateMilkyWayRotation, computeMilkyWayRotationCurve } from '../physics/galacticDynamics';
 import { transformEquatorialCoordinates } from '../physics/coordinates';
 
 type L0EvidenceKind = 'OBS' | 'REC' | 'SIM' | 'VIS' | 'MODEL';
@@ -114,7 +114,7 @@ export class InfoPanel {
 
   private obsTab: 'all' | 'walls' | 'complexes' | 'voids' = 'all';
   private clusterTab: 'all' | 'local' | 'nearby' | 'groups' = 'all';
-  private galaxyTab: 'landmarks' | 'nebulae' | 'galaxies' = 'landmarks';
+  private galaxyTab: 'landmarks' | 'nebulae' | 'structure' | 'galaxies' = 'landmarks';
   private systemTab: 'planets' | 'dwarfs' | 'probes' | 'systems' = 'planets';
 
   constructor(state: AppState, cameraCtrl: CameraController, sceneManager: SceneManager) {
@@ -462,13 +462,62 @@ export class InfoPanel {
         const nebulaeLandmarks = landmarks.filter(
           (l) => l.category === 'nebula' || l.category === 'pulsar' || l.category === 'bubble'
         );
+        const structureLandmarks = landmarks.filter(
+          (l) => l.category === 'arm' || l.category === 'cluster' || l.category === 'blackhole'
+        );
+
+        if (mw.id === 'milkyway') {
+          const curve = computeMilkyWayRotationCurve([0.5, 1, 2, 4, 6, 8.178, 12, 16, 20, 25, 30]);
+          const w = 290;
+          const h = 92;
+          const padL = 26;
+          const padR = 8;
+          const padT = 8;
+          const padB = 18;
+          const plotW = w - padL - padR;
+          const plotH = h - padT - padB;
+          const xFor = (r: number) => padL + (r / 30) * plotW;
+          const yFor = (v: number) => padT + plotH - Math.min(1, v / 260) * plotH;
+          const poly = (vals: (p: (typeof curve)[number]) => number) =>
+            curve.map((pt) => `${xFor(pt.radiusKpc).toFixed(1)},${yFor(vals(pt)).toFixed(1)}`).join(' ');
+          const sunX = xFor(8.178).toFixed(1);
+          const sunPt = curve.find((p) => Math.abs(p.radiusKpc - 8.178) < 0.05)!;
+          const sunY = yFor(sunPt.vTotalKmS).toFixed(1);
+          extraTopHtml = `
+            <div class="mt-3 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+              <div class="flex items-center justify-between text-[10px] mb-1">
+                <span class="font-semibold text-sky-200">আকাশগঙ্গা ভর-মডেল ও রোটেশন কার্ভ v<sub>c</sub>(r)</span>
+                <span class="font-mono text-amber-300">R₀=৮.১৮ kpc · ${toBn(sunPt.vTotalKmS.toFixed(0))} km/s</span>
+              </div>
+              <svg viewBox="0 0 ${w} ${h}" class="w-full h-auto overflow-visible" aria-label="Milky Way Rotation Curve">
+                <line x1="${padL}" y1="${padT + plotH}" x2="${w - padR}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.35)" stroke-width="1"/>
+                <line x1="${padL}" y1="${padT}" x2="${padL}" y2="${padT + plotH}" stroke="rgba(148,163,184,0.35)" stroke-width="1"/>
+                <line x1="${sunX}" y1="${padT}" x2="${sunX}" y2="${padT + plotH}" stroke="rgba(253,224,71,0.4)" stroke-dasharray="2 2" stroke-width="1"/>
+                <polyline fill="none" stroke="#c084fc" stroke-width="1.4" stroke-dasharray="3 2" points="${poly((p) => p.vHaloKmS)}"/>
+                <polyline fill="none" stroke="#38bdf8" stroke-width="1.3" points="${poly((p) => p.vDiskKmS)}"/>
+                <polyline fill="none" stroke="#fb923c" stroke-width="1.2" points="${poly((p) => p.vBulgeKmS)}"/>
+                <polyline fill="none" stroke="#fde047" stroke-width="2" points="${poly((p) => p.vTotalKmS)}"/>
+                <circle cx="${sunX}" cy="${sunY}" r="3" fill="#fde047"/>
+                <text x="${padL}" y="${h - 4}" fill="#94a3b8" font-size="8">০ kpc</text>
+                <text x="${sunX}" y="${h - 4}" fill="#fde047" font-size="8" text-anchor="middle">সূর্য</text>
+                <text x="${w - padR}" y="${h - 4}" fill="#94a3b8" font-size="8" text-anchor="end">৩০ kpc</text>
+              </svg>
+              <div class="mt-1 flex flex-wrap gap-2.5 text-[9.5px] text-slate-300">
+                <span><span class="inline-block w-2 h-0.5 bg-yellow-300 align-middle mr-1"></span>মোট</span>
+                <span><span class="inline-block w-2 h-0.5 bg-purple-400 align-middle mr-1"></span>NFW হ্যালো</span>
+                <span><span class="inline-block w-2 h-0.5 bg-sky-400 align-middle mr-1"></span>ডিস্ক</span>
+                <span><span class="inline-block w-2 h-0.5 bg-orange-400 align-middle mr-1"></span>বাল্জ</span>
+              </div>
+            </div>
+          `;
+        }
 
         filterTabs = [
           ...(landmarks.length > 0
             ? [
                 {
                   id: 'landmarks',
-                  label: `ল্যান্ডমার্ক (${toBn(landmarks.length)})`,
+                  label: `সব (${toBn(landmarks.length)})`,
                   active: this.galaxyTab === 'landmarks',
                   onSelect: () => {
                     this.galaxyTab = 'landmarks';
@@ -485,6 +534,19 @@ export class InfoPanel {
                   active: this.galaxyTab === 'nebulae',
                   onSelect: () => {
                     this.galaxyTab = 'nebulae';
+                    this.update();
+                  },
+                },
+              ]
+            : []),
+          ...(structureLandmarks.length > 0
+            ? [
+                {
+                  id: 'structure',
+                  label: `বাহু ও হ্যালো (${toBn(structureLandmarks.length)})`,
+                  active: this.galaxyTab === 'structure',
+                  onSelect: () => {
+                    this.galaxyTab = 'structure';
                     this.update();
                   },
                 },
@@ -550,7 +612,12 @@ export class InfoPanel {
             })),
           ];
         } else {
-          const shown = this.galaxyTab === 'nebulae' ? nebulaeLandmarks : landmarks;
+          const shown =
+            this.galaxyTab === 'nebulae'
+              ? nebulaeLandmarks
+              : this.galaxyTab === 'structure'
+              ? structureLandmarks
+              : landmarks;
           listTitle = `${mw.nameBn.split(' ')[0]}-এর গুরুত্বপূর্ণ অঞ্চল`;
           listItems = shown.map((lm) => ({
             label: lm.labelBn,

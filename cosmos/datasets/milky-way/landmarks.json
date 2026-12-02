@@ -1,12 +1,20 @@
 {
   "evidence": "OBS",
-  "source": "Gaia DR3 / EHT / Fermi-LAT / Chandra",
+  "source": "Gaia DR3 / EHT / Fermi-LAT / SRG-eROSITA / Spitzer / Chandra",
   "landmarks": [
     { "id": "sgr-a-star", "name": "Sagittarius A*", "category": "blackhole", "distanceFromSunKpc": 8.178, "raDeg": 266.417, "decDeg": -29.008 },
     { "id": "orion-nebula", "name": "Orion Nebula (M42)", "category": "nebula", "distanceFromSunKpc": 0.412, "raDeg": 83.822, "decDeg": -5.391 },
     { "id": "carina-nebula", "name": "Carina Nebula (NGC 3372)", "category": "nebula", "distanceFromSunKpc": 2.6, "raDeg": 161.265, "decDeg": -59.868 },
+    { "id": "eagle-nebula", "name": "Eagle Nebula (M16)", "category": "nebula", "distanceFromSunKpc": 1.74, "raDeg": 274.700, "decDeg": -13.807 },
+    { "id": "lagoon-nebula", "name": "Lagoon Nebula (M8)", "category": "nebula", "distanceFromSunKpc": 1.25, "raDeg": 270.904, "decDeg": -24.387 },
+    { "id": "trifid-nebula", "name": "Trifid Nebula (M20)", "category": "nebula", "distanceFromSunKpc": 1.26, "raDeg": 270.675, "decDeg": -22.972 },
+    { "id": "rosette-nebula", "name": "Rosette Nebula (NGC 2237)", "category": "nebula", "distanceFromSunKpc": 1.6, "raDeg": 97.983, "decDeg": 4.943 },
+    { "id": "veil-nebula", "name": "Veil Nebula (Cygnus Loop)", "category": "nebula", "distanceFromSunKpc": 0.735, "raDeg": 311.400, "decDeg": 30.717 },
     { "id": "crab-nebula", "name": "Crab Nebula & Pulsar (M1)", "category": "pulsar", "distanceFromSunKpc": 2.0, "raDeg": 83.633, "decDeg": 22.015 },
+    { "id": "vela-pulsar", "name": "Vela Pulsar (PSR B0833-45)", "category": "pulsar", "distanceFromSunKpc": 0.294, "raDeg": 128.836, "decDeg": -45.176 },
     { "id": "cygnus-x1", "name": "Cygnus X-1", "category": "blackhole", "distanceFromSunKpc": 2.22, "raDeg": 299.590, "decDeg": 35.202 },
-    { "id": "fermi-bubbles", "name": "Fermi Gamma-Ray Bubbles", "category": "bubble", "distanceFromSunKpc": 8.178, "raDeg": 266.4, "decDeg": -29.0 }
+    { "id": "fermi-bubbles", "name": "Fermi Gamma-Ray Bubbles", "category": "bubble", "distanceFromSunKpc": 8.178, "raDeg": 266.4, "decDeg": -29.0 },
+    { "id": "erosita-bubbles", "name": "eROSITA X-Ray Bubbles", "category": "bubble", "distanceFromSunKpc": 8.178, "raDeg": 266.4, "decDeg": -29.0 },
+    { "id": "sagittarius-stream", "name": "Sagittarius Dwarf Tidal Stream", "category": "cluster", "distanceFromSunKpc": 26.5, "raDeg": 283.831, "decDeg": -30.545 }
   ]
 }

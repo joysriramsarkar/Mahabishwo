@@ -230,6 +230,7 @@ const FERMI_BUBBLE_FRAGMENT = /* glsl */ `
 precision highp float;
 uniform float uTime;
 uniform float uOpacity;
+uniform float uIntensity;
 uniform vec3 uColorInner;
 uniform vec3 uColorRim;
 uniform sampler2D uNoiseMap;
@@ -252,7 +253,7 @@ void main() {
   float baseFade = smoothstep(-0.90, -0.05, vLocalPos.y);
   float topFade = smoothstep(0.98, 0.35, vLocalPos.y);
   vec3 col = mix(uColorInner, uColorRim, rim * 0.72 + wisp * 0.28);
-  float alpha = (0.012 + rim * 0.088) * (0.55 + 0.55 * wisp) * baseFade * topFade * uOpacity;
+  float alpha = (0.012 + rim * 0.088) * (0.55 + 0.55 * wisp) * baseFade * topFade * uOpacity * uIntensity;
   gl_FragColor = vec4(col * (0.65 + rim * 0.55), clamp(alpha, 0.0, 0.16));
 }
 `;
@@ -565,6 +566,8 @@ export class GalaxyLayer implements SceneLayer {
     });
 
     const { points, material } = createStarPoints(data, 0.8);
+    points.userData.evidence = 'VIS';
+    points.userData.evidenceLabel = 'VIS · প্রসিডিউরাল নক্ষত্রবণ্টন';
     this.starPoints = points;
     this.starMaterial = material;
     this.group.add(points);
@@ -822,6 +825,61 @@ export class GalaxyLayer implements SceneLayer {
       m110Glow.position.copy(M110_REL_POS);
       this.haloGroup.add(m110Glow);
     }
+
+    if (isMW) {
+      // 5-kpc Molecular Gas Ring surrounding the Galactic Bar ends
+      const molRing = createOrbitLine(15.6, '#fb923c', 0.24, 180, 0);
+      molRing.position.y = 0.08;
+      this.haloGroup.add(molRing);
+
+      // Solar Galactocentric baseline vector (Sgr A* -> Sun at 8.178 kpc / 26.67 kly)
+      const sunLineGeo = new THREE.BufferGeometry().setFromPoints([
+        new THREE.Vector3(0, 0.15, 0),
+        SOLAR_GALACTIC_POS.clone(),
+      ]);
+      const sunLine = new THREE.Line(
+        sunLineGeo,
+        new THREE.LineBasicMaterial({
+          color: '#fde047',
+          transparent: true,
+          opacity: 0.28,
+          depthWrite: false,
+        })
+      );
+      this.haloGroup.add(sunLine);
+
+      // Polar Sagittarius Dwarf Tidal Stream ribbon arching across Milky Way halo
+      const streamPts: THREE.Vector3[] = [];
+      for (let i = 0; i <= 48; i++) {
+        const ang = (i / 48) * Math.PI * 2;
+        const r = 34 + Math.sin(ang * 2) * 4.5;
+        streamPts.push(new THREE.Vector3(Math.cos(ang) * r * 0.86, Math.sin(ang) * r * 0.72, Math.sin(ang + 0.5) * r * 0.52));
+      }
+      const streamCurve = new THREE.CatmullRomCurve3(streamPts, true);
+      const streamGeo = new THREE.BufferGeometry().setFromPoints(streamCurve.getPoints(120));
+      const streamLine = new THREE.Line(
+        streamGeo,
+        new THREE.LineBasicMaterial({
+          color: '#c084fc',
+          transparent: true,
+          opacity: 0.22,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+        })
+      );
+      this.haloGroup.add(streamLine);
+
+      // Distant Magellanic Cloud halo wisps (LMC & SMC relative direction in southern halo)
+      const lmcWisp = createGlowSprite('#f472b6', 9.2, 0.26, '#e0f2fe');
+      lmcWisp.position.set(22, -32, 34);
+      this.haloGroup.add(lmcWisp);
+      const smcWisp = createGlowSprite('#38bdf8', 5.8, 0.22, '#e0f2fe');
+      smcWisp.position.set(14, -36, 42);
+      this.haloGroup.add(smcWisp);
+    }
+
+    this.haloGroup.userData.evidence = 'VIS';
+    this.dustGroup.userData.evidence = 'VIS';
     this.group.add(this.haloGroup);
 
     // 5. Central Supermassive Black Hole (Sgr A*, M31-P3, M87* 6.5B M☉, Cen A*, M51, M104)
@@ -998,6 +1056,16 @@ export class GalaxyLayer implements SceneLayer {
           colB = '#f472b6';
           colC = '#fde68a';
           size = 5.4;
+        } else if (lm.id === 'trifid_nebula') {
+          colA = '#f472b6';
+          colB = '#38bdf8';
+          colC = '#fde047';
+          size = 4.6;
+        } else if (lm.id === 'rosette_nebula') {
+          colA = '#fb7185';
+          colB = '#ec4899';
+          colC = '#fef08a';
+          size = 5.2;
         } else if (lm.id === 'lmc_tarantula' || lm.id === 'm33_ngc604') {
           colA = '#f472b6';
           colB = '#38bdf8';
@@ -1155,6 +1223,7 @@ export class GalaxyLayer implements SceneLayer {
         uniforms: {
           uTime: { value: 0 },
           uOpacity: { value: 1 },
+          uIntensity: { value: 1 },
           uColorInner: { value: new THREE.Color('#c026d3') },
           uColorRim: { value: new THREE.Color('#38bdf8') },
           uNoiseMap: { value: noiseTex },
@@ -1171,6 +1240,31 @@ export class GalaxyLayer implements SceneLayer {
       mesh.frustumCulled = false;
       this.animatedMaterials.push(mat);
       this.fermiGroup.add(mesh);
+
+      // Outer eROSITA X-ray plasma envelope around the Fermi Gamma-Ray Bubbles
+      const xMat = new THREE.ShaderMaterial({
+        vertexShader: FERMI_BUBBLE_VERTEX,
+        fragmentShader: FERMI_BUBBLE_FRAGMENT,
+        uniforms: {
+          uTime: { value: 0 },
+          uOpacity: { value: 1 },
+          uIntensity: { value: 0.45 },
+          uColorInner: { value: new THREE.Color('#0284c7') },
+          uColorRim: { value: new THREE.Color('#67e8f9') },
+          uNoiseMap: { value: noiseTex },
+        },
+        transparent: true,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+      const xShell = new THREE.Mesh(new THREE.SphereGeometry(1, 32, 24), xMat);
+      xShell.scale.set(11.6, 16.8, 11.6);
+      xShell.position.set(0, sign * 16.5, 0);
+      if (sign < 0) xShell.rotation.x = Math.PI;
+      xShell.frustumCulled = false;
+      this.animatedMaterials.push(xMat);
+      this.fermiGroup.add(xShell);
     };
     createLobe(1);
     createLobe(-1);

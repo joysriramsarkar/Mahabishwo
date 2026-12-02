@@ -234,18 +234,20 @@ export class LabelsLayer {
           return;
         }
 
-        const prio =
-          lm.category === 'blackhole' || lm.category === 'bubble'
-            ? 92
-            : lm.category === 'nebula' || lm.category === 'pulsar'
-            ? 78
-            : 66;
+        const isSelectedLm = this.state.activeGalaxyLandmarkId === lm.id;
+        const prio = isSelectedLm
+          ? 100
+          : lm.category === 'blackhole' || lm.category === 'bubble'
+          ? 92
+          : lm.category === 'nebula' || lm.category === 'pulsar'
+          ? 78
+          : 66;
         this.addPin(
           lm.id,
           lm.labelBn,
           lm.color,
           new THREE.Vector3(...lm.position),
-          lm.category === 'blackhole',
+          isSelectedLm || lm.category === 'blackhole',
           () => this.sceneManager.focusGalaxyLandmark(galaxyId, lm.id),
           lm.category === 'nebula' ? 'nebula' : 'landmark',
           0,
