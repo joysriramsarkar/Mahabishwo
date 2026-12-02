@@ -1,0 +1,11 @@
+{
+  "evidence": "OBS",
+  "source": "McConnachie 2012; Gaia DR3 (Battaglia et al. 2022)",
+  "satellites": [
+    { "id": "lmc", "name": "Large Magellanic Cloud", "raDeg": 80.894, "decDeg": -69.756, "distanceKpc": 49.59 },
+    { "id": "smc", "name": "Small Magellanic Cloud", "raDeg": 13.158, "decDeg": -72.800, "distanceKpc": 62.44 },
+    { "id": "sagittarius-dsph", "name": "Sagittarius dSph", "raDeg": 283.831, "decDeg": -30.545, "distanceKpc": 26.5 },
+    { "id": "fornax-dsph", "name": "Fornax dSph", "raDeg": 39.997, "decDeg": -34.449, "distanceKpc": 147.0 },
+    { "id": "sculptor-dsph", "name": "Sculptor dSph", "raDeg": 15.039, "decDeg": -33.709, "distanceKpc": 83.9 }
+  ]
+}

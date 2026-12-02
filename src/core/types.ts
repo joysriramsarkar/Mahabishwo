@@ -200,10 +200,48 @@ export interface ObservableStructureData extends CosmicObjectBase {
   diameterMly?: number;
 }
 
+export type EvidenceLevel = 'OBS' | 'REC' | 'SIM' | 'VIS' | 'MOCK';
+
+export interface StructuredMeasurement {
+  value: number | null;
+  unit: string;
+  uncertainty: number | null;
+  definition?: string;
+  evidence: EvidenceLevel;
+  source: string;
+}
+
+export type BoundaryKind =
+  | 'density_isosurface'
+  | 'watershed'
+  | 'catalogue_membership'
+  | 'approximate_visual';
+
+export interface ScientificBoundary {
+  kind: BoundaryKind;
+  definition: string;
+  referenceModel: string;
+  sourceUrl: string;
+  confidence: 'high' | 'medium' | 'low';
+}
+
+export interface RealSpaceCoordinates {
+  raDeg?: number | null;
+  decDeg?: number | null;
+  sglDeg?: number | null;
+  sgbDeg?: number | null;
+  distanceMpc?: number | null;
+  redshift?: number | null;
+}
+
 export interface SuperclusterData extends CosmicObjectBase {
   radiusMly: number;        // Radius in millions of light-years
   galaxyCount: number;      // Estimated galaxy count
   massSOL: string;          // Mass in solar masses (string for large nums)
+  mass?: StructuredMeasurement;
+  observedMembers?: number | null;
+  boundary?: ScientificBoundary;
+  realCoordinates?: RealSpaceCoordinates;
   members: MemberClusterData[];
   sourceUrl: string;
   sourceName: string;

@@ -1,0 +1,10 @@
+{
+  "evidence": "OBS",
+  "source": "Harris 2010 / Baumgardt & Vasiliev 2021 (Gaia EDR3)",
+  "clusters": [
+    { "id": "ngc-5139", "name": "Omega Centauri (NGC 5139)", "raDeg": 201.697, "decDeg": -47.479, "distanceKpc": 5.43, "massSolar": 3.64e6 },
+    { "id": "ngc-104", "name": "47 Tucanae (NGC 104)", "raDeg": 6.024, "decDeg": -72.081, "distanceKpc": 4.52, "massSolar": 8.95e5 },
+    { "id": "ngc-6205", "name": "M13 (Hercules Globular Cluster)", "raDeg": 250.422, "decDeg": 36.460, "distanceKpc": 7.42, "massSolar": 5.45e5 },
+    { "id": "ngc-5904", "name": "M5 (NGC 5904)", "raDeg": 229.638, "decDeg": 2.081, "distanceKpc": 7.48, "massSolar": 3.94e5 }
+  ]
+}

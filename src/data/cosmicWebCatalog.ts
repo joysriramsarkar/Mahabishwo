@@ -22,6 +22,28 @@ export const EXTRA_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 190,
     galaxyCount: 60000,
     massSOL: '3 × 10¹⁷',
+    mass: {
+      value: 3e17,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Estimated total supercluster complex mass',
+      evidence: 'REC',
+      source: 'Kraan-Korteweg et al. 2017 (MNRAS 466, L29)',
+    },
+    observedMembers: 4432,
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Zone-of-Avoidance redshift overdensity concentration at cz ~ 18,000 km/s',
+      referenceModel: '2MRS + AAOmega spectroscopic ZoA survey',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Vela_Supercluster',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 132.0,
+      decDeg: -48.0,
+      distanceMpc: 264.0,
+      redshift: 0.06,
+    },
     members: [
       {
         id: 'ciza_j0820',

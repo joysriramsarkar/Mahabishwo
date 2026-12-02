@@ -34,8 +34,10 @@ import {
 import { toBn } from '../utils/math';
 import { eventBus } from '../core/EventBus';
 import { computeVisVivaSpeedKms } from '../physics/orbitalMechanics';
+import { evaluateMilkyWayRotation } from '../physics/galacticDynamics';
+import { transformEquatorialCoordinates } from '../physics/coordinates';
 
-type L0EvidenceKind = 'OBS' | 'REC' | 'SIM' | 'MODEL';
+type L0EvidenceKind = 'OBS' | 'REC' | 'SIM' | 'VIS' | 'MODEL';
 
 interface ProvenanceSpec {
   evidence: L0EvidenceKind;
@@ -53,6 +55,8 @@ function renderProvenanceFooter(spec: ProvenanceSpec): string {
       ? 'bg-indigo-500/20 text-indigo-200 border-indigo-400/40'
       : spec.evidence === 'SIM'
       ? 'bg-sky-500/20 text-sky-200 border-sky-400/40'
+      : spec.evidence === 'VIS'
+      ? 'bg-purple-500/20 text-purple-200 border-purple-400/40'
       : 'bg-amber-500/20 text-amber-200 border-amber-400/40';
 
   return `
@@ -311,8 +315,8 @@ export class InfoPanel {
         sourceName = 'Cosmicflows-4 / SDSS';
         sourceUrl = 'https://edd.ifa.hawaii.edu/';
         evidence = 'REC';
-        evidenceLabel = 'পুনর্গঠিত বেগক্ষেত্র';
-        uncertaintyNote = 'সুপারক্লাস্টারের সীমানা প্রবাহ-নির্ভর (flow-defined); দূরত্ব অনিশ্চয়তা সাধারণত ±৮–১৫%।';
+        evidenceLabel = 'পুনর্গঠিত বেগক্ষেত্র + VIS জ্যামিতি';
+        uncertaintyNote = 'সুপারক্লাস্টারের সীমানা প্রবাহ-নির্ভর (watershed/density); কণা ও গ্লো VIS (দৃশ্যায়ন-মাত্র) ট্যাগযুক্ত। দূরত্ব অনিশ্চয়তা সাধারণত ±৮–১৫%।';
         break;
 
       case ScaleLevel.GALAXY_CLUSTER: {
@@ -419,8 +423,27 @@ export class InfoPanel {
         sourceName = mw.sourceName || 'ESA Gaia DR3 / NASA';
         sourceUrl = mw.sourceUrl || 'https://www.cosmos.esa.int/web/gaia';
         evidence = 'OBS';
-        evidenceLabel = 'গ্যালাক্সি ক্যাটালগ + ভলিউমেট্রিক';
-        uncertaintyNote = 'কেন্দ্রীয় ব্ল্যাক হোল ভর, ব্যাস ও নীহারিকার দূরত্ব ক্যাটালগ-ভিত্তিক (±১০–১৫%); সর্পিল কণা প্রসিডিউরাল।';
+        evidenceLabel = 'গ্যালাক্সি ক্যাটালগ + VIS সর্পিল';
+        uncertaintyNote = 'কেন্দ্রীয় ব্ল্যাক হোল ভর, ব্যাস ও রোটেশন মডেল ক্যাটালগ-ভিত্তিক (±১০–১৫%); সর্পিল কণা ও ভলিউমেট্রিক ডাস্ট VIS (দৃশ্যায়ন) স্তর।';
+        const mwExtraStats: StatItem[] = [];
+        if (mw.id === 'milkyway') {
+          const rotSun = evaluateMilkyWayRotation(8.178);
+          const sgrCoords = transformEquatorialCoordinates({
+            raDeg: 266.41683,
+            decDeg: -29.00781,
+            distanceMpc: 0.008178,
+          });
+          mwExtraStats.push(
+            {
+              label: 'সৌর রোটেশন (R₀=৮.১৮ kpc)',
+              value: `${toBn(rotSun.vTotalKmS.toFixed(1))} কিমি/সে (ডিস্ক ${toBn(rotSun.vDiskKmS.toFixed(0))} · হ্যালো ${toBn(rotSun.vHaloKmS.toFixed(0))})`,
+            },
+            {
+              label: 'Sgr A* স্থানাঙ্ক (l, b)',
+              value: `${toBn(sgrCoords.galactic.lDeg.toFixed(2))}°, ${toBn(sgrCoords.galactic.bDeg.toFixed(2))}°`,
+            }
+          );
+        }
         stats = [
           { label: 'ব্যাস', value: `${toBn(mw.diameterKly)},০০০ আলোকবর্ষ` },
           { label: 'নক্ষত্র সংখ্যা', value: `${toBn(mw.starCountBillions)} বিলিয়ন+` },
@@ -429,6 +452,7 @@ export class InfoPanel {
             label: mw.distanceMly ? 'পৃথিবী থেকে দূরত্ব' : 'বয়স',
             value: mw.distanceMly ? `${toBn(mw.distanceMly)} Mly` : `${toBn(mw.ageBillionYears)} বিলিয়ন বছর`,
           },
+          ...mwExtraStats,
         ];
 
         if (landmarks.length === 0 && this.galaxyTab !== 'galaxies') {

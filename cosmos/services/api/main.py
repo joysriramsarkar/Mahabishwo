@@ -14,6 +14,7 @@ import hashlib
 import io
 import json
 import math
+import os
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -57,7 +58,18 @@ for _o in OBJECTS.values():
         SURVEY_COUNTS[_srv] = SURVEY_COUNTS.get(_srv, 0) + 1
 
 APP_VERSION = "0.1.0"
-_PREREG_SECRET = b"cosmos-dev-secret-change-in-production"
+_ENV = os.getenv("COSMOS_ENV", "development").strip().lower()
+_DEV_PREREG_SECRET = "cosmos-dev-secret-change-in-production"
+
+
+def _load_prereg_secret(env: str = _ENV, raw_secret: str | None = None) -> bytes:
+    secret = raw_secret if raw_secret is not None else os.getenv("COSMOS_PREREG_SECRET")
+    if env == "production" and (not secret or secret == _DEV_PREREG_SECRET):
+        raise RuntimeError("COSMOS_PREREG_SECRET must be set to a non-default secret in production")
+    return (secret or _DEV_PREREG_SECRET).encode("utf-8")
+
+
+_PREREG_SECRET = _load_prereg_secret()
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
@@ -92,7 +104,8 @@ def _seed_run() -> SimulationRun:
     run.transition(RunState.VALIDATED)
     return run
 
-RUNS: dict[str, SimulationRun] = {_seed_run().run_id: _seed_run()}
+_initial_run = _seed_run()
+RUNS: dict[str, SimulationRun] = {_initial_run.run_id: _initial_run}
 JOBS: dict[str, dict] = {}
 _STATS_CACHE: dict = {}
 
@@ -466,3 +479,30 @@ def releases():
     ]
     merged = list(rel.get("releases", [])) + [e for e in extras if e["catalogue"] not in existing]
     return {**rel, "releases": merged}
+
+
+def _read_dataset_json(rel_path: str) -> dict:
+    target = ROOT / "datasets" / rel_path
+    if not target.exists():
+        raise HTTPException(404, f"dataset {rel_path} not found")
+    return json.loads(target.read_text(encoding="utf-8"))
+
+
+@app.get("/v1/regions/milky-way")
+def region_milky_way():
+    return {
+        "region": "milky-way",
+        "galaxy": _read_dataset_json("milky-way/galaxy.json"),
+        "spiral_arms": _read_dataset_json("milky-way/spiral-arms.json"),
+        "globular_clusters": _read_dataset_json("milky-way/globular-clusters.json"),
+        "satellite_galaxies": _read_dataset_json("milky-way/satellite-galaxies.json"),
+        "landmarks": _read_dataset_json("milky-way/landmarks.json"),
+    }
+
+
+@app.get("/v1/regions/local-group")
+def region_local_group():
+    return {
+        "region": "local-group",
+        "galaxies": _read_dataset_json("local-group/galaxies.json"),
+    }

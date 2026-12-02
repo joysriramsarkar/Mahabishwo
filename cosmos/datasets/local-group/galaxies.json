@@ -1,0 +1,12 @@
+{
+  "evidence": "OBS",
+  "source": "McConnachie 2012 (AJ 144, 4); Riess et al. 2022",
+  "galaxies": [
+    { "id": "milky-way", "name": "Milky Way", "distanceMpc": 0.00818, "raDeg": 266.417, "decDeg": -29.008 },
+    { "id": "m31", "name": "Andromeda (M31)", "distanceMpc": 0.778, "raDeg": 10.685, "decDeg": 41.269 },
+    { "id": "m33", "name": "Triangulum (M33)", "distanceMpc": 0.859, "raDeg": 23.462, "decDeg": 30.660 },
+    { "id": "lmc", "name": "Large Magellanic Cloud", "distanceMpc": 0.0496, "raDeg": 80.894, "decDeg": -69.756 },
+    { "id": "smc", "name": "Small Magellanic Cloud", "distanceMpc": 0.0624, "raDeg": 13.158, "decDeg": -72.800 },
+    { "id": "ngc-6822", "name": "Barnard's Galaxy (NGC 6822)", "distanceMpc": 0.459, "raDeg": 296.236, "decDeg": -14.789 }
+  ]
+}

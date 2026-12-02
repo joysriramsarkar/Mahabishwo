@@ -1,0 +1,9 @@
+{
+  "sources": [
+    { "id": "gaia-dr3", "name": "Gaia DR3", "url": "https://www.cosmos.esa.int/web/gaia/dr3", "license": "ESA Open Access" },
+    { "id": "sdss-dr17", "name": "SDSS DR17", "url": "https://www.sdss4.org/dr17/", "license": "SDSS Open" },
+    { "id": "desi-dr1", "name": "DESI DR1", "url": "https://data.desi.lbl.gov/doc/", "license": "CC-BY-4.0" },
+    { "id": "cf4", "name": "Cosmicflows-4", "url": "https://edd.ifa.hawaii.edu/", "license": "Academic Citation" },
+    { "id": "planck-2018", "name": "Planck 2018", "url": "https://pla.esac.esa.int/", "license": "ESA Open Access" }
+  ]
+}

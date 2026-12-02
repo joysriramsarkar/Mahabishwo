@@ -226,8 +226,13 @@ export function buildSuperclusterClouds(
 
   // The CMB sphere and deep field are transparent too. Drawing the
   // superclusters last guarantees they are never swallowed by the backdrop.
+  // Tag all procedurally generated galaxy swarms and filaments as VIS so
+  // visualization-only geometry is never conflated with OBS/REC/SIM data.
+  root.userData.evidence = 'VIS';
   root.traverse((object) => {
     object.renderOrder = 4;
+    object.userData.evidence = 'VIS';
+    object.userData.evidenceLabel = 'VIS · দৃশ্যায়ন জ্যামিতি';
   });
 
   return { group: root, material, glows };

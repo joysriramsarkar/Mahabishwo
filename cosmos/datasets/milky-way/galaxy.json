@@ -1,0 +1,40 @@
+{
+  "id": "milky-way",
+  "name": "Milky Way Galaxy",
+  "nameBn": "আকাশগঙ্গা ছায়াপথ",
+  "morphology": "SBbc (Barred Spiral)",
+  "evidence": "OBS",
+  "solarGalacticPosition": {
+    "galactocentricRadiusKpc": { "value": 8.178, "unit": "kpc", "uncertainty": 0.026, "evidence": "OBS", "source": "GRAVITY Collaboration 2019 (A&A 625, L10)" },
+    "verticalOffsetPc": { "value": 20.8, "unit": "pc", "uncertainty": 0.3, "evidence": "OBS", "source": "Bennett & Bovy 2019 (MNRAS 482, 1417)" },
+    "circularVelocityKmS": { "value": 232.8, "unit": "km/s", "uncertainty": null, "evidence": "REC", "source": "McMillan 2017 (MNRAS 465, 76)" }
+  },
+  "centralBlackHole": {
+    "name": "Sagittarius A*",
+    "massSolar": { "value": 4.297e6, "unit": "M_sun", "uncertainty": 0.042e6, "evidence": "OBS", "source": "EHT Collaboration 2022 / GRAVITY 2023" },
+    "raDeg": 266.41683,
+    "decDeg": -29.00781
+  },
+  "massComponents": {
+    "stellarDisk": {
+      "profile": "exponential",
+      "massSolar": { "value": 4.6e10, "unit": "M_sun", "uncertainty": null, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016 (ARA&A 54, 529)" },
+      "scaleLengthKpc": 2.6,
+      "thinScaleHeightKpc": 0.3,
+      "thickScaleHeightKpc": 0.9
+    },
+    "bulgeAndBar": {
+      "profile": "hernquist",
+      "massSolar": { "value": 1.6e10, "unit": "M_sun", "uncertainty": null, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016" },
+      "scaleRadiusKpc": 0.7,
+      "barHalfLengthKpc": 5.0,
+      "barAngleDeg": 27.0
+    },
+    "darkMatterHalo": {
+      "profile": "NFW",
+      "virialMassM200Solar": { "value": 1.15e12, "unit": "M_sun", "uncertainty": null, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016 / Gaia DR3" },
+      "scaleRadiusKpc": 19.6,
+      "concentration": 11.2
+    }
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "evidence": "REC",
+  "source": "Reid et al. 2019 (ApJ 885, 131) VLBI BeSSeL Survey",
+  "arms": [
+    { "id": "scutum-centaurus", "name": "Scutum-Centaurus Arm", "nameBn": "স্কুটাম-সেন্টরাস বাহু", "pitchAngleDeg": 13.1, "role": "major" },
+    { "id": "perseus", "name": "Perseus Arm", "nameBn": "পার্সিয়াস বাহু", "pitchAngleDeg": 9.5, "role": "major" },
+    { "id": "sagittarius-carina", "name": "Sagittarius-Carina Arm", "nameBn": "ধনু-ক্যারিনা বাহু", "pitchAngleDeg": 17.1, "role": "minor" },
+    { "id": "norma-outer", "name": "Norma-Outer Arm", "nameBn": "নরমা-আউটার বাহু", "pitchAngleDeg": 13.8, "role": "major" },
+    { "id": "orion-spur", "name": "Orion Spur (Local Arm)", "nameBn": "কালপুরুষ শাখা (স্থানীয় বাহু)", "pitchAngleDeg": 11.4, "role": "spur" }
+  ]
+}

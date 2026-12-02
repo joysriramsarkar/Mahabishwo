@@ -1,0 +1,12 @@
+{
+  "evidence": "OBS",
+  "source": "Gaia DR3 / EHT / Fermi-LAT / Chandra",
+  "landmarks": [
+    { "id": "sgr-a-star", "name": "Sagittarius A*", "category": "blackhole", "distanceFromSunKpc": 8.178, "raDeg": 266.417, "decDeg": -29.008 },
+    { "id": "orion-nebula", "name": "Orion Nebula (M42)", "category": "nebula", "distanceFromSunKpc": 0.412, "raDeg": 83.822, "decDeg": -5.391 },
+    { "id": "carina-nebula", "name": "Carina Nebula (NGC 3372)", "category": "nebula", "distanceFromSunKpc": 2.6, "raDeg": 161.265, "decDeg": -59.868 },
+    { "id": "crab-nebula", "name": "Crab Nebula & Pulsar (M1)", "category": "pulsar", "distanceFromSunKpc": 2.0, "raDeg": 83.633, "decDeg": 22.015 },
+    { "id": "cygnus-x1", "name": "Cygnus X-1", "category": "blackhole", "distanceFromSunKpc": 2.22, "raDeg": 299.590, "decDeg": 35.202 },
+    { "id": "fermi-bubbles", "name": "Fermi Gamma-Ray Bubbles", "category": "bubble", "distanceFromSunKpc": 8.178, "raDeg": 266.4, "decDeg": -29.0 }
+  ]
+}
