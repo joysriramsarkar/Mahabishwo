@@ -27,6 +27,7 @@ export function ViewportSlice() {
       if (!cosmicWebOn && (o.id.startsWith('sim-web-') || o.id.startsWith('sim-void-'))) {
         return false;
       }
+      if (filters.survey && o.survey !== filters.survey) return false;
       if (filters.types.length && !filters.types.includes(o.type)) return false;
       if (filters.evidence.length && !filters.evidence.includes(o.evidence)) return false;
       if (filters.maxRedshift !== undefined) {

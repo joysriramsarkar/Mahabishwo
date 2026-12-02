@@ -562,7 +562,7 @@ export const EXTRA_STAR_SYSTEMS: Record<string, StarSystemData> = {
       color: '#67e8f9',
       labelBn: 'ক্র্যাব পালসার উইন্ড সিনক্রোট্রন টরাস ও তন্তুময় নীহারিকা',
     },
-    defaultCamera: { theta: 0.72, phi: 0.98, radius: 46 },
+    defaultCamera: { theta: 0.72, phi: 0.98, radius: 52 },
     planets: [],
     stats: [
       { label: 'দূরত্ব', value: '~৬,৫০০ আলোকবর্ষ' },
@@ -614,7 +614,7 @@ export const EXTRA_STAR_SYSTEMS: Record<string, StarSystemData> = {
       orbitRadius: 21.5,
       orbitPeriodDays: 5.5998,
     },
-    defaultCamera: { theta: 0.78, phi: 1.02, radius: 46 },
+    defaultCamera: { theta: 0.78, phi: 1.02, radius: 55 },
     planets: [],
     stats: [
       { label: 'ব্ল্যাক হোল ভর', value: '~২১.২ ± ২.২ M☉' },
@@ -974,3 +974,101 @@ export const EXTRA_PLANET_DIAMETER_KM: Record<string, number> = {
   cancri55_f: 102000,
   cancri55_d: 144000,
 };
+
+export interface CometData {
+  id: string;
+  name: string;
+  nameBn: string;
+  subtitle: string;
+  subtitleBn: string;
+  semiMajorAU: number;
+  eccentricity: number;
+  orbitPeriodYears: number;
+  inclinationDeg: number;
+  visualSemiMajor: number;
+  visualEccentricity: number;
+  color: string;
+  dustColor: string;
+  description: string;
+  descriptionBn: string;
+  sourceName: string;
+  sourceUrl: string;
+}
+
+export const SOLAR_COMETS: CometData[] = [
+  {
+    id: 'halley_comet',
+    name: "1P/Halley (Halley's Comet)",
+    nameBn: '☄️ হ্যালির ধূমকেতু (1P/Halley)',
+    subtitle: 'Periodic Comet • 75.3-year Retrograde Orbit',
+    subtitleBn: 'প্রতি ৭৫.৩ বছরে সূর্য প্রদক্ষিণকারী সক্রিয় ধূমকেতু (নীল আয়ন ও ধূলি-লেজ)',
+    semiMajorAU: 17.834,
+    eccentricity: 0.967,
+    orbitPeriodYears: 75.3,
+    inclinationDeg: 162.3,
+    visualSemiMajor: 38.0,
+    visualEccentricity: 0.78,
+    color: '#38bdf8',
+    dustColor: '#fde68a',
+    description:
+      'Most famous short-period comet (~15×8 km icy nucleus), developing twin tails near the Sun: a straight blue ionized plasma tail blown radially by solar wind and a curved yellowish dust tail.',
+    descriptionBn:
+      'সবচেয়ে প্রসিদ্ধ স্বল্প-মেয়াদী ধূমকেতু (~১৫×৮ কিমি বরফ-নিউক্লিয়াস); সূর্যের কাছে এলে এর থেকে সূর্যবিমুখী সোজা নীল আয়ন-লেজ ও সামান্য বাঁকা সোনালি ধূলি-লেজ নির্গত হয়।',
+    sourceName: 'NASA Solar System — 1P/Halley',
+    sourceUrl: 'https://science.nasa.gov/solar-system/comets/1p-halley/',
+  },
+];
+
+export interface SolarBeltData {
+  id: string;
+  name: string;
+  nameBn: string;
+  spanLabelBn: string;
+  color: string;
+  description: string;
+  descriptionBn: string;
+  sourceName: string;
+  sourceUrl: string;
+}
+
+export const SOLAR_BELTS_CATALOG: SolarBeltData[] = [
+  {
+    id: 'asteroid_belt',
+    name: 'Main Asteroid Belt',
+    nameBn: 'প্রধান গ্রহাণু বলয় (Asteroid Belt)',
+    spanLabelBn: '২.২ – ৩.৩ AU (মঙ্গল ও বৃহস্পতির মাঝে)',
+    color: '#a8a29e',
+    description:
+      'Circumstellar disc of rocky and metallic remnants between Mars and Jupiter, anchored by dwarf planet Ceres (~1/3 of the belt’s mass), Vesta, Pallas, and Hygiea.',
+    descriptionBn:
+      'মঙ্গল ও বৃহস্পতির কক্ষপথের মধ্যবর্তী পাথুরে ও ধাতব গ্রহাণুর বলয়; এর মোট ভরের প্রায় এক-তৃতীয়াংশ একাই বামন গ্রহ সেরেসের মধ্যে রয়েছে।',
+    sourceName: 'NASA Asteroids & Belts',
+    sourceUrl: 'https://science.nasa.gov/solar-system/asteroids/',
+  },
+  {
+    id: 'kuiper_belt',
+    name: 'Kuiper Belt',
+    nameBn: 'কুইপার বেল্ট ক্লাউড (Kuiper Belt)',
+    spanLabelBn: '৩০ – ৫০ AU (নেপচুনের বাইরে বরফ-বলয়)',
+    color: '#7dd3fc',
+    description:
+      'Vast doughnut-shaped ring of icy bodies beyond Neptune’s orbit (~30–50 AU), home to Pluto–Charon, Haumea, Makemake, Arrokoth, and short-period comets.',
+    descriptionBn:
+      'নেপচুনের কক্ষপথের বাইরে (~৩০–৫০ AU) অবস্থিত বিশাল বরফাচ্ছন্ন মহাজাগতিক বলয়; প্লুটো-শ্যারন, হাউমিয়া, মাকেমাকে ও আরোকথ এখানে অবস্থিত।',
+    sourceName: 'NASA Kuiper Belt Exploration',
+    sourceUrl: 'https://science.nasa.gov/solar-system/kuiper-belt/',
+  },
+  {
+    id: 'oort_cloud',
+    name: 'Oort Cloud',
+    nameBn: 'ওর্ট ক্লাউড (বরফ-গোলক)',
+    spanLabelBn: '~২,০০০ – ১,০০,০০০ AU (সৌরজগতের বহিঃসীমা)',
+    color: '#93c5fd',
+    description:
+      'Theoretical spherical shell of trillions of icy planetesimals enveloping the Solar System up to ~1.5 light-years out, source of long-period comets.',
+    descriptionBn:
+      'সৌরজগতকে ঘিরে থাকা ট্রিলিয়ন ট্রিলিয়ন বরফপিণ্ডের গোলাকার খোলস (~২,০০০ থেকে ১,০০,০০০ AU), যা দীর্ঘ-মেয়াদী ধূমকেতুর উৎস।',
+    sourceName: 'NASA Oort Cloud',
+    sourceUrl: 'https://science.nasa.gov/solar-system/oort-cloud/',
+  },
+];

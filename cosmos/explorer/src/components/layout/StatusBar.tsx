@@ -1,4 +1,5 @@
 import { useExplorer } from '@/state/explorer';
+import { useApiStatus } from '@/data/queries';
 import { formatMpc } from '@/lib/format';
 
 const MODE_LABEL: Record<string, string> = {
@@ -9,6 +10,8 @@ const MODE_LABEL: Record<string, string> = {
 
 export function StatusBar() {
   const { mode, epochZ, scaleMpc, filters, selectedId, frame, scope, caveatCount } = useExplorer();
+  const { data: apiStatus } = useApiStatus();
+  const hasFilters = filters.types.length + filters.evidence.length + (filters.survey ? 1 : 0) > 0;
 
   return (
     <footer
@@ -24,8 +27,11 @@ export function StatusBar() {
       <span aria-label={`সতর্কতা ${caveatCount}টি`} title="Caveat সিস্টেম (s15.3) — বিস্তারিত তথ্য প্যানেলে">
         ⚠ {caveatCount} caveats
       </span>
+      <span className="hidden lg:inline">
+        API: {apiStatus?.source === 'live-api' ? 'লাইভ (FastAPI)' : 'স্ট্যাটিক স্ন্যাপশট'}
+      </span>
       <span className="ml-auto">
-        ফিল্টার: {filters.types.length + filters.evidence.length === 0 ? 'নেই' : 'সক্রিয়'}
+        ফিল্টার: {hasFilters ? (filters.survey ?? 'সক্রিয়') : 'নেই'}
       </span>
       <span>নির্বাচিত: {selectedId ?? '—'}</span>
     </footer>

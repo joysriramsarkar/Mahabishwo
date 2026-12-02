@@ -690,10 +690,11 @@ export class SceneManager {
   public flyToPlanet(systemId: string, planetId: string, duration = 1.35): void {
     this.state.godsEye = false;
     this.state.activeStarSystemFeatureId = null;
+    this.state.cameraMinRadius = 2.0;
     this.transitionToScale(ScaleLevel.PLANET, { systemId, planetId });
     if (!this.cameraCtrl) return;
     const item = this.starSystem.planets.find((p) => p.data.id === planetId);
-    const targetRadius = item?.data.hasRings ? 10.5 : item?.data.isDwarf ? 7.2 : 8.8;
+    const targetRadius = item?.data.hasRings ? 11.2 : item?.data.isDwarf ? 9.6 : 8.8;
     if (item) {
       const pos = new THREE.Vector3();
       item.group.getWorldPosition(pos);
@@ -728,6 +729,7 @@ export class SceneManager {
   public flyToGodsEye(systemId: string, planetId: string, duration = 1.6): void {
     this.state.godsEye = true;
     this.state.activeStarSystemFeatureId = null;
+    this.state.cameraMinRadius = 2.0;
     this.transitionToScale(ScaleLevel.PLANET, { systemId, planetId });
     if (!this.cameraCtrl) return;
     const item = this.starSystem.planets.find((p) => p.data.id === planetId);
@@ -953,7 +955,11 @@ export class SceneManager {
         () => this.cameraCtrl?.trackObject(probeItem.group, false),
         probeItem.group
       );
-    } else if (featureId === 'solar_comet' && this.starSystem.comets[0] && this.cameraCtrl) {
+    } else if (
+      (featureId === 'solar_comet' || featureId === 'halley_comet') &&
+      this.starSystem.comets[0] &&
+      this.cameraCtrl
+    ) {
       const comet = this.starSystem.comets[0];
       const pos = new THREE.Vector3();
       comet.bodyGroup.getWorldPosition(pos);
@@ -968,10 +974,12 @@ export class SceneManager {
       );
     } else {
       const radius =
-        featureId === 'oortCloud'
+        featureId === 'oortCloud' || featureId === 'oort_cloud'
           ? 118
-          : featureId === 'kuiperBelt'
+          : featureId === 'kuiperBelt' || featureId === 'kuiper_belt'
           ? 92
+          : featureId === 'asteroid_belt'
+          ? 54
           : sys.defaultCamera.radius;
       this.cameraCtrl?.animateTo(
         sys.defaultCamera.theta,

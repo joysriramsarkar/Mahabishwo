@@ -120,6 +120,7 @@ export function Viewport3D() {
       if (!cosmicWebOn && (o.id.startsWith('sim-web-') || o.id.startsWith('sim-void-'))) {
         return false;
       }
+      if (filters.survey && o.survey !== filters.survey) return false;
       if (filters.types.length && !filters.types.includes(o.type)) return false;
       if (filters.evidence.length && !filters.evidence.includes(o.evidence)) return false;
       if (filters.maxRedshift !== undefined) {
@@ -333,6 +334,13 @@ export function Viewport3D() {
             <CMBSphere radius={CMB_RADIUS_MPC} opacity={layers.cmb.opacity} />
           )}
 
+          {(layers['survey-footprint'].visible || !!filters.survey) && (
+            <SurveyFootprint3D
+              opacity={layers['survey-footprint'].opacity}
+              activeSurvey={filters.survey ?? null}
+            />
+          )}
+
           <LandmarkPins
             objects={visible}
             cameraDistance={cameraDistance}
@@ -488,5 +496,74 @@ function LegendOverlay({ cameraDistance }: { cameraDistance: number }) {
         মোড: {mode === '3d' ? '3D' : mode} · ফ্রেম: {frame} · ক্যামেরা: {Math.round(cameraDistance).toLocaleString('en-US')} Mpc
       </div>
     </div>
+  );
+}
+
+function SurveyFootprint3D({ opacity, activeSurvey }: { opacity: number; activeSurvey: string | null }) {
+  const { positions, colors } = useMemo(() => {
+    const r = 9500;
+    const boxes: Array<{ id: string; raMin: number; raMax: number; decMin: number; decMax: number; hex: string }> = [
+      { id: 'SDSS DR17', raMin: 110, raMax: 260, decMin: -5, decMax: 68, hex: '#38BDF8' },
+      { id: 'DESI DR1', raMin: 110, raMax: 270, decMin: -10, decMax: 75, hex: '#A78BFA' },
+    ];
+    const pts: number[] = [];
+    const cols: number[] = [];
+    const sph = (raDeg: number, decDeg: number, dist: number): [number, number, number] => {
+      const ra = (raDeg * Math.PI) / 180;
+      const dec = (decDeg * Math.PI) / 180;
+      return [
+        dist * Math.cos(dec) * Math.cos(ra),
+        dist * Math.cos(dec) * Math.sin(ra),
+        dist * Math.sin(dec),
+      ];
+    };
+    const pushSeg = (a: [number, number, number], b: [number, number, number], c: THREE.Color) => {
+      pts.push(a[0], a[1], a[2], b[0], b[1], b[2]);
+      cols.push(c.r, c.g, c.b, c.r, c.g, c.b);
+    };
+
+    for (const box of boxes) {
+      if (activeSurvey && box.id !== activeSurvey) continue;
+      const col = new THREE.Color(box.hex);
+      const corners: [number, number][] = [
+        [box.raMin, box.decMin],
+        [box.raMax, box.decMin],
+        [box.raMax, box.decMax],
+        [box.raMin, box.decMax],
+      ];
+      for (const [ra, dec] of corners) {
+        pushSeg([0, 0, 0], sph(ra, dec, r), col);
+      }
+      const steps = 10;
+      for (let i = 0; i < steps; i++) {
+        const t0 = i / steps;
+        const t1 = (i + 1) / steps;
+        const ra0 = box.raMin + (box.raMax - box.raMin) * t0;
+        const ra1 = box.raMin + (box.raMax - box.raMin) * t1;
+        pushSeg(sph(ra0, box.decMin, r), sph(ra1, box.decMin, r), col);
+        pushSeg(sph(ra0, box.decMax, r), sph(ra1, box.decMax, r), col);
+        const dec0 = box.decMin + (box.decMax - box.decMin) * t0;
+        const dec1 = box.decMin + (box.decMax - box.decMin) * t1;
+        pushSeg(sph(box.raMin, dec0, r), sph(box.raMin, dec1, r), col);
+        pushSeg(sph(box.raMax, dec0, r), sph(box.raMax, dec1, r), col);
+      }
+    }
+    return { positions: new Float32Array(pts), colors: new Float32Array(cols) };
+  }, [activeSurvey]);
+
+  if (positions.length === 0) return null;
+  return (
+    <lineSegments key={positions.length} frustumCulled={false}>
+      <bufferGeometry>
+        <bufferAttribute attach="attributes-position" args={[positions, 3]} />
+        <bufferAttribute attach="attributes-color" args={[colors, 3]} />
+      </bufferGeometry>
+      <lineBasicMaterial
+        vertexColors
+        transparent
+        opacity={Math.min(0.85, Math.max(0.28, opacity * 1.8))}
+        fog={false}
+      />
+    </lineSegments>
   );
 }

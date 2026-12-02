@@ -1,11 +1,14 @@
 import { useExplorer } from '@/state/explorer';
 import { LAYERS } from '@/data/layers';
+import { useApiStatus } from '@/data/queries';
 import { EvidenceBadge } from '@/components/ui/Badge';
 import { Slider } from '@/components/ui/Slider';
 import { Switch } from '@/components/ui/Switch';
 import { ChevronDown, ChevronRight } from 'lucide-react';
 import { useState } from 'react';
 import type { ObjectType, EvidenceKind } from '@/types/cosmos';
+
+const SURVEY_OPTIONS = ['SDSS DR17', 'DESI DR1', '2MRS', 'Planck PSZ2'] as const;
 
 export function LayerPanel({ embedded = false }: { embedded?: boolean }) {
   const layers = useExplorer((s) => s.layers);
@@ -14,6 +17,8 @@ export function LayerPanel({ embedded = false }: { embedded?: boolean }) {
   const filters = useExplorer((s) => s.filters);
   const toggleFilterType = useExplorer((s) => s.toggleFilterType);
   const toggleFilterEvidence = useExplorer((s) => s.toggleFilterEvidence);
+  const setSurveyFilter = useExplorer((s) => s.setSurveyFilter);
+  const { data: apiStatus } = useApiStatus();
 
   return (
     <aside
@@ -22,6 +27,23 @@ export function LayerPanel({ embedded = false }: { embedded?: boolean }) {
     >
       <header className="flex items-center justify-between border-b border-border-subtle px-3 py-2">
         <h2 className="text-xs font-semibold uppercase tracking-wider text-ink-subtle">স্তর</h2>
+        <span
+          className={
+            'inline-flex items-center gap-1 rounded-sm border px-1.5 py-0.5 text-[10px] ' +
+            (apiStatus?.source === 'live-api'
+              ? 'border-[#6EE7A7]/40 bg-[#6EE7A7]/10 text-[#6EE7A7]'
+              : 'border-border-subtle bg-base/50 text-ink-muted')
+          }
+          title={apiStatus?.source === 'live-api'
+            ? `FastAPI লাইভ (${apiStatus.storageMode}) · ${apiStatus.backendObjectCount} OBS/REC`
+            : 'FastAPI অফলাইন — স্ট্যাটিক ক্যাটালগ স্ন্যাপশট সক্রিয়'}
+        >
+          <span
+            className={`h-1.5 w-1.5 rounded-full ${apiStatus?.source === 'live-api' ? 'bg-[#6EE7A7]' : 'bg-[#F0B35A]'}`}
+            aria-hidden
+          />
+          {apiStatus?.source === 'live-api' ? 'লাইভ API' : 'স্ট্যাটিক স্ন্যাপশট'}
+        </span>
       </header>
       <div className="flex-1 overflow-y-auto px-3 py-2">
         <ul className="space-y-1">
@@ -52,6 +74,45 @@ export function LayerPanel({ embedded = false }: { embedded?: boolean }) {
         </ul>
 
         <Section title="ফিল্টার">
+          <div className="mb-2.5">
+            <div className="mb-1 text-[10px] text-ink-muted">জরিপ ও ক্যাটালগ (OBS)</div>
+            <div className="flex flex-wrap gap-1" role="group" aria-label="জরিপ ফিল্টার">
+              <button
+                type="button"
+                aria-pressed={!filters.survey}
+                onClick={() => setSurveyFilter(null)}
+                className={
+                  'rounded-sm border px-1.5 py-0.5 text-[10px] transition-colors ' +
+                  (!filters.survey
+                    ? 'border-accent/50 bg-accent/15 text-accent'
+                    : 'border-border-subtle bg-base/40 text-ink-subtle hover:text-ink')
+                }
+              >
+                সব জরিপ
+              </button>
+              {SURVEY_OPTIONS.map((srv) => {
+                const on = filters.survey === srv;
+                const count = apiStatus?.surveyCounts?.[srv];
+                return (
+                  <button
+                    key={srv}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => setSurveyFilter(on ? null : srv)}
+                    className={
+                      'rounded-sm border px-1.5 py-0.5 text-[10px] transition-colors ' +
+                      (on
+                        ? 'border-accent/50 bg-accent/15 text-accent'
+                        : 'border-border-subtle bg-base/40 text-ink-subtle hover:text-ink')
+                    }
+                  >
+                    {srv}{count ? ` (${count})` : ''}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           <FilterChips
             label="বস্তুর ধরন"
             items={[

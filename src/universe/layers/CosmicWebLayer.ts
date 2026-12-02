@@ -12,24 +12,11 @@ import { EXTRA_SUPERCLUSTERS } from '../../data/cosmicWebCatalog';
 import { buildStarData, createStarPoints, createGlowSprite } from '../helpers';
 import { mulberry32, gaussianRandom, densityBrightness, densityPointScale } from '../../utils/math';
 import { getSuperclusterMemberNodes } from '../superclusters';
-
-function mergeById<T extends { id: string }>(base: T[], extra: T[]): T[] {
-  const seen = new Set<string>();
-  const out: T[] = [];
-  for (const item of [...base, ...extra]) {
-    if (seen.has(item.id)) continue;
-    seen.add(item.id);
-    out.push(item);
-  }
-  return out;
-}
-
-function orthogonalBasis(dir: THREE.Vector3): { u: THREE.Vector3; v: THREE.Vector3 } {
-  const ref = Math.abs(dir.y) < 0.85 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
-  const u = new THREE.Vector3().crossVectors(dir, ref).normalize();
-  const v = new THREE.Vector3().crossVectors(dir, u).normalize();
-  return { u, v };
-}
+import {
+  getBakedFilamentHaloTexture,
+  mergeById,
+  orthogonalBasis,
+} from './ObservableUniverseLayer';
 
 export class CosmicWebLayer implements SceneLayer {
   public group: THREE.Group = new THREE.Group();
@@ -51,6 +38,29 @@ export class CosmicWebLayer implements SceneLayer {
   constructor() {
     const rand = mulberry32(60606);
     const allSuperclusters: SuperclusterData[] = mergeById(SUPERCLUSTERS, EXTRA_SUPERCLUSTERS);
+    const filamentHaloTex = getBakedFilamentHaloTexture();
+
+    const addVolumetricHalo = (
+      targetGroup: THREE.Group,
+      pos: THREE.Vector3,
+      color: THREE.Color,
+      size: number,
+      opacity: number
+    ) => {
+      const mat = new THREE.SpriteMaterial({
+        map: filamentHaloTex,
+        color: color.clone(),
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        rotation: rand() * Math.PI,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.copy(pos);
+      sp.scale.set(size * 1.4, size * 0.9, 1);
+      targetGroup.add(sp);
+    };
 
     const bootesSc = allSuperclusters.find((s) => s.id === 'bootes_void');
     const bootesCenter = bootesSc
@@ -174,6 +184,8 @@ export class CosmicWebLayer implements SceneLayer {
         this.group.add(core);
         this.glows.push(core);
         this.glowBaseSizes.push(coreSize);
+
+        addVolumetricHalo(this.filamentGroup, pos, new THREE.Color(sc.color), size * 1.45, 0.2);
 
         const idx = webNodes.length;
         nodeIndexById.set(sc.id, idx);
@@ -320,8 +332,27 @@ export class CosmicWebLayer implements SceneLayer {
         isMajorLink ? 1.15 : 0.85
       );
 
-      // Braided secondary wispy strands for organic filament structure
+      // Braided secondary wispy strands + volumetric DataTexture filament halos
       const strandCount = isHighway ? 3 : isMajorLink ? 2 : 1;
+      if (isHighway) {
+        for (const t of [0.25, 0.5, 0.75]) {
+          addVolumetricHalo(
+            this.filamentGroup,
+            curve.getPoint(t),
+            nodeA.color.clone().lerp(nodeB.color, t),
+            34,
+            0.16
+          );
+        }
+      } else if (isMajorLink) {
+        addVolumetricHalo(
+          this.filamentGroup,
+          curve.getPoint(0.5),
+          nodeA.color.clone().lerp(nodeB.color, 0.5),
+          24,
+          0.12
+        );
+      }
       for (let b = 0; b < strandCount; b++) {
         const wCurve = addCurvedStrand(
           nodeA.pos,
@@ -423,7 +454,7 @@ export class CosmicWebLayer implements SceneLayer {
         new THREE.LineBasicMaterial({
           vertexColors: true,
           transparent: true,
-          opacity: 0.36,
+          opacity: 0.25,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
@@ -441,7 +472,7 @@ export class CosmicWebLayer implements SceneLayer {
         new THREE.LineBasicMaterial({
           vertexColors: true,
           transparent: true,
-          opacity: 0.17,
+          opacity: 0.11,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
@@ -522,6 +553,13 @@ export class CosmicWebLayer implements SceneLayer {
         .addScaledVector(v, gaussianRandom(rand) * len * 0.06);
       const curve = new THREE.CubicBezierCurve3(start, cp1, cp2, end);
       this.flowCurves.push(curve);
+      addVolumetricHalo(
+        this.flowGroup,
+        curve.getPoint(0.55),
+        new THREE.Color(cStartHex).lerp(new THREE.Color(cEndHex), 0.55),
+        18,
+        0.09
+      );
 
       const linePts = curve.getPoints(32);
       const cStart = new THREE.Color(cStartHex);

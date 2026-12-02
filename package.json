@@ -15,6 +15,7 @@
     "typecheck": "tsc --noEmit && npm --prefix cosmos/explorer run typecheck",
     "test": "vitest run",
     "test:unit": "vitest run",
+    "test:e2e:l0": "node cosmos/explorer/node_modules/@playwright/test/cli.js test --config=playwright.config.ts",
     "test:explorer": "npm --prefix cosmos/explorer run test:run",
     "test:e2e:explorer": "npm --prefix cosmos/explorer run test:e2e",
     "test:python": "python -m pytest cosmos/tests -q",

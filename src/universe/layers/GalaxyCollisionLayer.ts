@@ -10,13 +10,10 @@ import { AppState, CollisionPreset, DensityLevel, SceneLayer } from '../../core/
 import { STAR_VERTEX, STAR_FRAGMENT } from '../../render/shaders';
 import { createGlowSprite } from '../helpers';
 import { mulberry32, gaussianRandom, densityBrightness, densityPointScale } from '../../utils/math';
-import {
-  initGravityModel,
-  predictAcceleration,
-  computeAnalyticalAcceleration,
-  getGravityStats,
-  type GravityBackend,
-} from '../../physics/neuralGravity';
+import { computeAnalyticalAcceleration, getLastAnalyticalMs } from '../../physics/analyticalGravity';
+import type { GravityBackend, GravityStats } from '../../physics/neuralGravity';
+
+type NeuralGravityModule = typeof import('../../physics/neuralGravity');
 
 export interface CollisionTelemetry {
   backend: GravityBackend;
@@ -83,17 +80,29 @@ export class GalaxyCollisionLayer implements SceneLayer {
   private isStepping = false;
   private pendingDt = 0;
   private modelInitStarted = false;
+  private simInitialized = false;
+  private neuralMod: NeuralGravityModule | null = null;
   private activeMode: 'neural' | 'analytical' = 'neural';
 
   constructor() {
     this.buildVisualMarkers();
-    this.resetSimulation('prograde', 'medium', 1.38);
+  }
+
+  private ensureSimulationInitialized(): void {
+    if (this.simInitialized) return;
+    this.resetSimulation(this.activePreset, this.activeDensity, 1.38);
   }
 
   public ensureModelInitialized(): void {
+    this.ensureSimulationInitialized();
     if (this.modelInitStarted) return;
     this.modelInitStarted = true;
-    void initGravityModel();
+    void import('../../physics/neuralGravity')
+      .then((mod) => {
+        this.neuralMod = mod;
+        return mod.initGravityModel();
+      })
+      .catch(() => {});
   }
 
   private buildVisualMarkers(): void {
@@ -133,6 +142,7 @@ export class GalaxyCollisionLayer implements SceneLayer {
     density: DensityLevel = this.activeDensity,
     massRatio = 1.38
   ): void {
+    this.simInitialized = true;
     this.activePreset = preset;
     this.activeDensity = density;
     this.starCount = DENSITY_STAR_COUNT[density];
@@ -407,7 +417,16 @@ export class GalaxyCollisionLayer implements SceneLayer {
 
       // 3. Evaluate neural gravity (or analytical fallback) at new positions
       this.packOnnxInputs();
-      await predictAcceleration(this.onnxInputs, n, this.nextAccelerations, forceAnalytical);
+      if (this.neuralMod) {
+        await this.neuralMod.predictAcceleration(
+          this.onnxInputs,
+          n,
+          this.nextAccelerations,
+          forceAnalytical
+        );
+      } else {
+        computeAnalyticalAcceleration(this.onnxInputs, n, this.nextAccelerations, true);
+      }
 
       // 4. Second half-kick & swap acceleration buffers
       for (let i = 0; i < n * 3; i++) {
@@ -482,7 +501,14 @@ export class GalaxyCollisionLayer implements SceneLayer {
   }
 
   public getTelemetry(): CollisionTelemetry {
-    const stats = getGravityStats();
+    const stats: GravityStats = this.neuralMod
+      ? this.neuralMod.getGravityStats()
+      : {
+          backend: this.modelInitStarted ? 'loading' : 'uninitialized',
+          lastInferenceMs: getLastAnalyticalMs(),
+          modelLoaded: false,
+          errorMessage: null,
+        };
     const sepUnits = this.core1Pos.distanceTo(this.core2Pos);
     const relSpeedUnits = this.core1Vel.distanceTo(this.core2Vel);
     return {

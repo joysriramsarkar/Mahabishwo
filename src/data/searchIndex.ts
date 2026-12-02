@@ -10,6 +10,8 @@ import {
   GALAXIES,
   STAR_SYSTEMS_CATALOG,
   PLANET_MOONS,
+  SOLAR_COMETS,
+  SOLAR_BELTS_CATALOG,
   getSystemBodies,
 } from './cosmicData';
 import { ScaleLevel } from '../core/types';
@@ -247,6 +249,34 @@ export class SearchEngine {
           systemId: sys.id,
           probeId: probe.id,
         });
+      });
+    });
+
+    SOLAR_COMETS.forEach((comet) => {
+      pushItem({
+        id: comet.id,
+        name: comet.name,
+        nameBn: comet.nameBn,
+        category: 'Comet',
+        categoryBn: 'ধূমকেতু',
+        scaleLevel: ScaleLevel.STAR_SYSTEM,
+        color: comet.color,
+        systemId: 'solar',
+        probeId: 'solar_comet',
+      });
+    });
+
+    SOLAR_BELTS_CATALOG.forEach((belt) => {
+      pushItem({
+        id: belt.id,
+        name: belt.name,
+        nameBn: belt.nameBn,
+        category: 'Cosmic Belt',
+        categoryBn: 'কক্ষপথ বলয়',
+        scaleLevel: ScaleLevel.STAR_SYSTEM,
+        color: belt.color,
+        systemId: 'solar',
+        probeId: belt.id,
       });
     });
   }

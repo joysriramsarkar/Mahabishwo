@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useExplorer } from '@/state/explorer';
-import { useObjectDetail, useAllObjects } from '@/data/queries';
+import { useObjectDetail, useAllObjects, useApiStatus } from '@/data/queries';
 import { EvidenceBadge } from '@/components/ui/Badge';
 import { formatMpc, formatMassMsun } from '@/lib/format';
 import { Pin, Focus, GitCompare, ExternalLink, HelpCircle, ArrowLeft, Compass } from 'lucide-react';
@@ -85,6 +85,11 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
                   {obj.type}
                 </span>
                 <EvidenceBadge kind={obj.evidence} />
+                {obj.survey && (
+                  <span className="rounded-sm border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] font-medium text-accent">
+                    {obj.survey}
+                  </span>
+                )}
                 <span className="rounded-sm border border-border-subtle bg-base/50 px-1.5 py-0.5 text-[10px] text-ink-subtle">
                   {obj.boundaryKind === 'physical' ? 'শারীরিক সীমানা' : obj.boundaryKind === 'flow-defined' ? 'প্রবাহ-সংজ্ঞায়িত' : 'মডেল-নির্ভর'}
                 </span>
@@ -109,6 +114,7 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
               {obj.distanceMpc && <Field label="দূরত্ব">{formatMpc(obj.distanceMpc.value)}</Field>}
               {obj.radiusMpc && <Field label="ব্যাসার্ধ">{formatMpc(obj.radiusMpc)}</Field>}
               {obj.massMsun && <Field label="ভর">{formatMassMsun(obj.massMsun.value)}</Field>}
+              {obj.survey && <Field label="জরিপ">{obj.survey}</Field>}
             </dl>
 
             <div className="flex flex-wrap gap-1.5">
@@ -185,13 +191,20 @@ function StructureDirectory({
   onSelect: (o: CosmicObject) => void;
 }) {
   const [filter, setFilter] = useState<DirectoryFilter>('all');
+  const surveyFilter = useExplorer((s) => s.filters.survey);
+  const setSurveyFilter = useExplorer((s) => s.setSurveyFilter);
+  const { data: apiStatus } = useApiStatus();
 
   const landmarks = useMemo(() => {
-    const real = objects.filter((o) => o.evidence !== 'simulated');
+    const real = objects.filter((o) => {
+      if (o.evidence === 'simulated') return false;
+      if (surveyFilter && o.survey !== surveyFilter) return false;
+      return true;
+    });
     const distOf = (o: CosmicObject) =>
       o.distanceMpc?.value ?? Math.hypot(o.positionMpc.x, o.positionMpc.y, o.positionMpc.z);
     return [...real].sort((a, b) => distOf(a) - distOf(b));
-  }, [objects]);
+  }, [objects, surveyFilter]);
 
   const filtered = useMemo(
     () => (filter === 'all' ? landmarks : landmarks.filter((o) => o.type === filter)),
@@ -223,6 +236,25 @@ function StructureDirectory({
           মহাজাগতিক কাঠামো ডিরেক্টরি ({landmarks.length})
         </p>
         <p>দৃশ্যে যেকোনো বিন্দুতে ক্লিক করুন অথবা নিচের তালিকা থেকে কাঠামো বেছে সরাসরি উড়ে যান।</p>
+        <p className="text-[11px] text-ink-subtle">
+          উৎস: {apiStatus?.source === 'live-api'
+            ? `লাইভ FastAPI (${apiStatus.storageMode})`
+            : 'অফলাইন স্ট্যাটিক ক্যাটালগ (SDSS/DESI/2MRS/Planck স্ন্যাপশট)'}
+        </p>
+        {surveyFilter && (
+          <div className="flex items-center gap-2 pt-1">
+            <span className="rounded-sm border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[10px] text-accent">
+              জরিপ: {surveyFilter}
+            </span>
+            <button
+              type="button"
+              onClick={() => setSurveyFilter(null)}
+              className="text-[10px] text-ink-subtle underline hover:text-ink"
+            >
+              ফিল্টার সরান
+            </button>
+          </div>
+        )}
       </div>
 
       <div className="flex flex-wrap gap-1" role="group" aria-label="কাঠামোর ধরন ফিল্টার">

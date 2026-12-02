@@ -4,6 +4,7 @@ import { computeCaveats, galacticLatitudeDeg, whyIsThisHere } from '../caveats';
 import { histogram, correlationFunction, chiSquare } from '../statistics';
 import { evalQuadraticBezier, filamentControlPoint } from '../filamentCurve';
 import { MOCK_ALL_OBJECTS, LANDMARK_OBJECTS, OBSERVABLE_LANDMARKS } from '@/data/mock';
+import { STATIC_SURVEY_FOOTPRINTS } from '@/data/queries';
 import type { CosmicObject } from '@/types/cosmos';
 
 describe('cosmology conversions', () => {
@@ -102,5 +103,16 @@ describe('demo data honesty (s15.1 rules 6/10)', () => {
     expect(c1.z).toBeCloseTo(c2.z);
     const mid = evalQuadraticBezier(100, -250, 420, c1.x, c1.y, c1.z, -600, 310, -180, 0.5);
     expect(Number.isFinite(mid.x) && Number.isFinite(mid.y) && Number.isFinite(mid.z)).toBe(true);
+  });
+  it('survey footprints and SDSS/DESI/2MRS/Planck landmarks carry citations', () => {
+    expect(STATIC_SURVEY_FOOTPRINTS.map((f) => f.id)).toEqual([
+      'sdss-dr17', 'desi-dr1', '2mrs', 'planck-psz2',
+    ]);
+    const allReal = [...LANDMARK_OBJECTS, ...OBSERVABLE_LANDMARKS];
+    for (const srv of ['SDSS DR17', 'DESI DR1', '2MRS', 'Planck PSZ2']) {
+      const tagged = allReal.filter((o) => o.survey === srv);
+      expect(tagged.length).toBeGreaterThanOrEqual(4);
+      expect(tagged.every((o) => o.evidence === 'observed' && o.sources.length > 0)).toBe(true);
+    }
   });
 });

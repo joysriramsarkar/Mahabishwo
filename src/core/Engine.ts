@@ -17,6 +17,7 @@ export class Engine {
   public fillLight: THREE.DirectionalLight;
 
   private basePixelRatio: number;
+  private viewOffsetState = { showInfo: true, showControls: false, photoMode: false };
 
   constructor(canvas: HTMLCanvasElement) {
     this.canvas = canvas;
@@ -77,11 +78,45 @@ export class Engine {
     }
   }
 
+  /**
+   * Shift the optical center into the unobstructed canvas area on desktop
+   * when the right info panel is open, and clear the offset when closed,
+   * in photo mode, or on narrower viewports.
+   */
+  public applySmartViewOffset(showInfo: boolean, showControls = false, photoMode = false): void {
+    this.viewOffsetState = { showInfo, showControls, photoMode };
+    const w = window.innerWidth;
+    const h = Math.max(1, window.innerHeight);
+
+    if (w < 1024 || photoMode || !showInfo) {
+      this.camera.clearViewOffset();
+      this.camera.aspect = w / h;
+      this.camera.updateProjectionMatrix();
+      return;
+    }
+
+    const rightReserved = 360;
+    const leftReserved = showControls ? 300 : 0;
+    const visibleCenter = leftReserved + (w - leftReserved - rightReserved) * 0.5;
+    const shiftLeftPx = Math.round(w * 0.5 - visibleCenter);
+
+    if (Math.abs(shiftLeftPx) < 8) {
+      this.camera.clearViewOffset();
+    } else {
+      this.camera.setViewOffset(w, h, shiftLeftPx, 0, w, h);
+    }
+    this.camera.aspect = w / h;
+    this.camera.updateProjectionMatrix();
+  }
+
   public resize(): void {
     const w = window.innerWidth;
-    const h = window.innerHeight;
-    this.camera.aspect = w / Math.max(1, h);
-    this.camera.updateProjectionMatrix();
+    const h = Math.max(1, window.innerHeight);
+    this.applySmartViewOffset(
+      this.viewOffsetState.showInfo,
+      this.viewOffsetState.showControls,
+      this.viewOffsetState.photoMode
+    );
     this.renderer.setSize(w, h);
     this.pipeline.setSize(w, h);
   }

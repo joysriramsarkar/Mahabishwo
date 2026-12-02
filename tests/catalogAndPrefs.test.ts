@@ -6,6 +6,8 @@ import {
   STAR_SYSTEMS_CATALOG,
   SOLAR_DWARF_PLANETS,
   SOLAR_PROBES,
+  SOLAR_COMETS,
+  SOLAR_BELTS_CATALOG,
   COSMIC_ERAS,
   SEMI_MAJOR_AU,
   getSystemBodies,
@@ -152,6 +154,10 @@ describe('Catalog Provenance & State Preferences Integrity', () => {
     expect(SearchEngine.getAll().length).toBeGreaterThanOrEqual(80);
     expect(SearchEngine.search('Voyager').some((i) => i.id === 'voyager_1')).toBe(true);
     expect(SearchEngine.search('Orion').some((i) => i.id === 'orion_nebula')).toBe(true);
+    expect(SearchEngine.search('Halley').some((i) => i.id === 'halley_comet')).toBe(true);
+    expect(SearchEngine.search('Kuiper').some((i) => i.id === 'kuiper_belt')).toBe(true);
+    expect(SOLAR_COMETS.length).toBeGreaterThanOrEqual(1);
+    expect(SOLAR_BELTS_CATALOG.length).toBeGreaterThanOrEqual(3);
   });
 
   it('clamps and sanitises untrusted stored preferences cleanly', () => {

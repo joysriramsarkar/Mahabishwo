@@ -76,9 +76,22 @@ export class CameraController {
   constructor(camera: THREE.PerspectiveCamera, state: AppState) {
     this.camera = camera;
     this.state = state;
+    gsap.ticker.lagSmoothing(0);
+  }
+
+  private syncCameraPose(): void {
+    this.state.zoomLevel = radiusToZoomLevel(this.coords.radius);
+    const sinPhi = Math.sin(this.coords.phi);
+    this.camera.position.set(
+      this.coords.target.x + this.coords.radius * sinPhi * Math.sin(this.coords.theta),
+      this.coords.target.y + this.coords.radius * Math.cos(this.coords.phi),
+      this.coords.target.z + this.coords.radius * sinPhi * Math.cos(this.coords.theta)
+    );
+    this.camera.lookAt(this.coords.target);
   }
 
   public update(dt: number): void {
+    let activelyTracking = false;
     if (this.isTransitioning && this.flyFollowObj) {
       if (this.flyFollowObj.parent) {
         this.flyFollowObj.getWorldPosition(this.trackingWorldPos);
@@ -89,6 +102,7 @@ export class CameraController {
       if (!this.trackingObject.parent) {
         this.trackingObject = null;
       } else {
+        activelyTracking = true;
         this.trackingObject.getWorldPosition(this.trackingWorldPos);
         this.coords.desiredTarget.copy(this.trackingWorldPos).add(this.trackingOffset);
       }
@@ -107,19 +121,17 @@ export class CameraController {
       this.coords.theta = damp(this.coords.theta, this.coords.targetTheta, speed, dt);
       this.coords.phi = damp(this.coords.phi, this.coords.targetPhi, speed, dt);
       this.coords.radius = damp(this.coords.radius, this.coords.targetRadius, speed, dt);
-      this.coords.target.lerp(this.coords.desiredTarget, 1 - Math.exp(-speed * dt));
+      if (activelyTracking) {
+        // Snap target directly to the tracked object's live orbital position so
+        // fast-orbiting worlds (e.g. 55 Cancri e) never lag off-center.
+        this.coords.target.copy(this.coords.desiredTarget);
+      } else {
+        this.coords.target.lerp(this.coords.desiredTarget, 1 - Math.exp(-speed * dt));
+      }
     }
 
     this.coords.radius = Math.max(minR * 0.92, this.coords.radius);
-    this.state.zoomLevel = radiusToZoomLevel(this.coords.radius);
-
-    const sinPhi = Math.sin(this.coords.phi);
-    this.camera.position.set(
-      this.coords.target.x + this.coords.radius * sinPhi * Math.sin(this.coords.theta),
-      this.coords.target.y + this.coords.radius * Math.cos(this.coords.phi),
-      this.coords.target.z + this.coords.radius * sinPhi * Math.cos(this.coords.theta)
-    );
-    this.camera.lookAt(this.coords.target);
+    this.syncCameraPose();
   }
 
   public applyOrbitDelta(dTheta: number, dPhi: number): void {
@@ -245,6 +257,31 @@ export class CameraController {
     gsap.killTweensOf(this.coords);
     gsap.killTweensOf(this.coords.target);
 
+    if (motionDuration <= 0.02) {
+      if (this.flyFollowObj && this.flyFollowObj.parent) {
+        this.flyFollowObj.getWorldPosition(this.trackingWorldPos);
+        this.coords.target.copy(this.trackingWorldPos);
+        this.coords.desiredTarget.copy(this.trackingWorldPos);
+      } else {
+        this.coords.target.copy(targetVec);
+        this.coords.desiredTarget.copy(targetVec);
+      }
+      this.coords.theta = targetTheta;
+      this.coords.targetTheta = targetTheta;
+      this.coords.phi = targetPhi;
+      this.coords.targetPhi = targetPhi;
+      this.coords.radius = clampedRadius;
+      this.coords.targetRadius = clampedRadius;
+      this.flyProgress = 1;
+      this.isTransitioning = false;
+      this.flyFollowObj = null;
+      this.syncCameraPose();
+      onComplete?.();
+      return;
+    }
+
+    const followTargetObj = this.flyFollowObj;
+
     gsap.to(this.coords, {
       theta: targetTheta,
       targetTheta,
@@ -255,8 +292,21 @@ export class CameraController {
       duration: motionDuration,
       ease: 'power3.inOut',
       onComplete: () => {
+        if (followTargetObj && followTargetObj.parent) {
+          followTargetObj.getWorldPosition(this.trackingWorldPos);
+          this.coords.target.copy(this.trackingWorldPos);
+          this.coords.desiredTarget.copy(this.trackingWorldPos);
+        } else {
+          this.coords.target.copy(targetVec);
+          this.coords.desiredTarget.copy(targetVec);
+        }
+        this.coords.theta = targetTheta;
+        this.coords.phi = targetPhi;
+        this.coords.radius = clampedRadius;
+        this.flyProgress = 1;
         this.isTransitioning = false;
         this.flyFollowObj = null;
+        this.syncCameraPose();
         onComplete?.();
       },
     });

@@ -26,9 +26,21 @@ import {
   EXTRA_SEMI_MAJOR_AU,
   EXTRA_STAR_MASS_SOLAR,
   EXTRA_PLANET_DIAMETER_KM,
+  SOLAR_COMETS,
+  SOLAR_BELTS_CATALOG,
+  type CometData,
+  type SolarBeltData,
 } from './starSystemsCatalog';
 
-export { SOLAR_DWARF_PLANETS, SOLAR_PROBES, GALAXY_LANDMARKS_BY_ID };
+export {
+  SOLAR_DWARF_PLANETS,
+  SOLAR_PROBES,
+  SOLAR_COMETS,
+  SOLAR_BELTS_CATALOG,
+  GALAXY_LANDMARKS_BY_ID,
+  type CometData,
+  type SolarBeltData,
+};
 
 function mergeById<T extends { id: string }>(primary: T[], secondary: T[]): T[] {
   const seen = new Set<string>();

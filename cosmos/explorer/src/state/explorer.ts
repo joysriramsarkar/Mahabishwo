@@ -53,6 +53,7 @@ export interface ExplorerState {
     types: ObjectType[];
     evidence: EvidenceKind[];
     maxRedshift?: number;
+    survey?: string | null;
   };
 
   /* Selection */
@@ -90,6 +91,7 @@ export interface ExplorerState {
   toggleFilterType: (t: ObjectType) => void;
   toggleFilterEvidence: (e: EvidenceKind) => void;
   setMaxRedshift: (z?: number) => void;
+  setSurveyFilter: (survey: string | null) => void;
   select: (id: string | null) => void;
   hover: (id: string | null) => void;
   pin: (id: string) => void;
@@ -126,7 +128,7 @@ export const useExplorer = create<ExplorerState>()(
 
       layers: DEFAULT_LAYERS,
 
-      filters: { types: [], evidence: [], maxRedshift: undefined },
+      filters: { types: [], evidence: [], maxRedshift: undefined, survey: null },
 
       selectedId: null,
       hoveredId: null,
@@ -181,6 +183,8 @@ export const useExplorer = create<ExplorerState>()(
         })),
       setMaxRedshift: (z) =>
         set((s) => ({ filters: { ...s.filters, maxRedshift: z } })),
+      setSurveyFilter: (survey) =>
+        set((s) => ({ filters: { ...s.filters, survey } })),
 
       select: (id) => set({ selectedId: id }),
       hover: (id) => set({ hoveredId: id }),

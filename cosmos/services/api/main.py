@@ -34,9 +34,28 @@ from cosmos_engine import (Cosmology, ParameterSet, SimulationRun, RunState,
                            PreRegistration, frame_at_redshift)
 from cosmos_engine.transients import sample_transients
 
+try:
+    from .survey_catalog import (SURVEY_FOOTPRINTS, detect_storage_mode,
+                                 load_survey_objects)
+except ImportError:
+    from survey_catalog import (SURVEY_FOOTPRINTS, detect_storage_mode,
+                                load_survey_objects)
+
 ROOT = Path(__file__).resolve().parents[2]  # cosmos/
 DATASET = json.loads((ROOT / "datasets" / "local-universe.json").read_text(encoding="utf-8"))
+_BASELINE_COSMO = Cosmology(ParameterSet.named("Planck18"))
+SURVEY_OBJECTS = load_survey_objects(_BASELINE_COSMO)
 OBJECTS = {o["id"]: o for o in DATASET["objects"]}
+for _so in SURVEY_OBJECTS:
+    OBJECTS.setdefault(_so["id"], _so)
+
+STORAGE_MODE = detect_storage_mode()
+SURVEY_COUNTS: dict[str, int] = {}
+for _o in OBJECTS.values():
+    _srv = _o.get("survey")
+    if _srv:
+        SURVEY_COUNTS[_srv] = SURVEY_COUNTS.get(_srv, 0) + 1
+
 APP_VERSION = "0.1.0"
 _PREREG_SECRET = b"cosmos-dev-secret-change-in-production"
 
@@ -80,12 +99,21 @@ _STATS_CACHE: dict = {}
 
 def _obj_summary(o: dict) -> dict:
     dist = next((m for m in o.get("measurements", []) if m["quantity"] == "distance"), None)
+    z_m = next((m for m in o.get("measurements", []) if m["quantity"] == "redshift"), None)
+    source = o.get("source") or (dist.get("source") if dist else None) or (z_m.get("source") if z_m else None)
     return {"id": o["id"], "name": o["name"], "type": o["type"],
             "evidence": o["evidence"], "confidence": o["confidence"],
             "boundary_kind": o["boundary_kind"],
             "ra_deg": o.get("ra_deg"), "dec_deg": o.get("dec_deg"),
             "distance_mpc": dist["value"] if dist else None,
-            "distance_sigma_mpc": dist["sigma"] if dist else None}
+            "distance_sigma_mpc": dist["sigma"] if dist else None,
+            "redshift": z_m["value"] if z_m else None,
+            "redshift_sigma": z_m["sigma"] if z_m else None,
+            "survey": o.get("survey"),
+            "release": o.get("release"),
+            "source": source,
+            "summary": o.get("summary"),
+            "radius_mpc": o.get("radius_mpc")}
 
 
 # ---------------------------------------------------------------- health
@@ -93,6 +121,9 @@ def _obj_summary(o: dict) -> dict:
 def health():
     return {"status": "ok", "version": APP_VERSION, "service": "cosmos-api",
             "objects": len(OBJECTS), "runs": len(RUNS),
+            "storage_mode": STORAGE_MODE,
+            "surveys": list(SURVEY_COUNTS.keys()),
+            "survey_counts": SURVEY_COUNTS,
             "data_version": DATASET["catalogue"]["data_version"]}
 
 
@@ -135,12 +166,40 @@ def provenance(run_id: str):
 
 # ---------------------------------------------------------------- objects
 @app.get("/v1/objects")
-def list_objects(type: str | None = None, evidence: str | None = None):
+def list_objects(type: str | None = None, evidence: str | None = None, survey: str | None = None):
     out = [_obj_summary(o) for o in OBJECTS.values()
            if (type is None or o["type"] == type)
-           and (evidence is None or o["evidence"] == evidence)]
+           and (evidence is None or o["evidence"] == evidence)
+           and (survey is None or o.get("survey") == survey)]
     return {"count": len(out), "objects": out,
+            "storage_mode": STORAGE_MODE,
+            "survey_counts": SURVEY_COUNTS,
             "catalogue": DATASET["catalogue"]}
+
+
+@app.get("/v1/surveys/footprints")
+def survey_footprints():
+    return {
+        "evidence": "OBS",
+        "storage_mode": STORAGE_MODE,
+        "footprints": SURVEY_FOOTPRINTS,
+        "counts": SURVEY_COUNTS,
+    }
+
+
+@app.get("/v1/surveys/catalog")
+def survey_catalog(survey: str | None = None, limit: int = Query(default=200, ge=1, le=2000)):
+    rows = [
+        _obj_summary(o) for o in SURVEY_OBJECTS
+        if survey is None or o.get("survey", "").lower() == survey.lower()
+    ][:limit]
+    return {
+        "evidence": "OBS",
+        "storage_mode": STORAGE_MODE,
+        "count": len(rows),
+        "surveys": sorted(SURVEY_COUNTS.keys()),
+        "objects": rows,
+    }
 
 
 @app.get("/v1/objects/{object_id}")
@@ -390,4 +449,20 @@ def statistics_summary():
 @app.get("/v1/catalogue/releases")
 def releases():
     rel = json.loads((ROOT / "datasets" / "release-tracker.json").read_text(encoding="utf-8"))
-    return rel
+    existing = {r.get("catalogue") for r in rel.get("releases", [])}
+    extras = [
+        {
+            "catalogue": "SDSS DR17",
+            "expected": "2021",
+            "status": "available",
+            "access": "SDSS SkyServer / CasJobs · ~14,555 deg² footprint",
+        },
+        {
+            "catalogue": "2MRS",
+            "expected": "2012",
+            "status": "available",
+            "access": "2MASS Redshift Survey · 44,599 galaxies (91% sky)",
+        },
+    ]
+    merged = list(rel.get("releases", [])) + [e for e in extras if e["catalogue"] not in existing]
+    return {**rel, "releases": merged}

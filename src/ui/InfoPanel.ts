@@ -27,6 +27,8 @@ import {
   SEMI_MAJOR_AU,
   STAR_MASS_SOLAR,
   AU_KM,
+  SOLAR_COMETS,
+  SOLAR_BELTS_CATALOG,
   getSystemBodies,
 } from '../data/cosmicData';
 import { toBn } from '../utils/math';
@@ -613,11 +615,13 @@ export class InfoPanel {
                 },
               ]
             : []),
-          ...(probes.length > 0
+          ...(probes.length > 0 || sys.id === 'solar'
             ? [
                 {
                   id: 'probes',
-                  label: `যান (${toBn(probes.length)})`,
+                  label: `যান ও বলয় (${toBn(
+                    probes.length + (sys.id === 'solar' ? SOLAR_COMETS.length + SOLAR_BELTS_CATALOG.length : 0)
+                  )})`,
                   active: this.systemTab === 'probes',
                   onSelect: () => {
                     this.systemTab = 'probes';
@@ -646,7 +650,7 @@ export class InfoPanel {
             onClick: () => this.sceneManager.flyToPlanet(sys.id, d.id),
           }));
         } else if (this.systemTab === 'probes') {
-          listTitle = 'মহাকাশযান ও দূরবীন (ক্লিক করে ট্র্যাক করুন)';
+          listTitle = 'মহাকাশযান, ধূমকেতু ও বলয় (ক্লিক করে ফোকাস করুন)';
           listItems = [
             ...probes.map((pr) => ({
               label: pr.nameBn,
@@ -656,12 +660,18 @@ export class InfoPanel {
             })),
             ...(sys.id === 'solar'
               ? [
-                  {
-                    label: '☄️ হ্যালির ধূমকেতু (1P/Halley)',
-                    sub: 'ধূমকেতু',
-                    color: '#7dd3fc',
+                  ...SOLAR_COMETS.map((c) => ({
+                    label: c.nameBn,
+                    sub: `${toBn(c.orbitPeriodYears)} বছর`,
+                    color: c.color,
                     onClick: () => this.sceneManager.focusStarSystemFeature(sys.id, 'solar_comet'),
-                  },
+                  })),
+                  ...SOLAR_BELTS_CATALOG.map((b) => ({
+                    label: b.nameBn,
+                    sub: b.spanLabelBn.split(' ')[0],
+                    color: b.color,
+                    onClick: () => this.sceneManager.focusStarSystemFeature(sys.id, b.id),
+                  })),
                 ]
               : []),
           ];
@@ -1165,26 +1175,50 @@ export class InfoPanel {
   // ------------------------------------------------------------------
   private renderStarSystemFeatureDetail(sys: StarSystemData, featureId: string): void {
     const probe: ProbeData | undefined = sys.probes?.find((p) => p.id === featureId);
+    const comet =
+      featureId === 'solar_comet' || featureId === 'halley_comet' ? SOLAR_COMETS[0] : undefined;
+    const beltIdMap: Record<string, string> = {
+      kuiperBelt: 'kuiper_belt',
+      oortCloud: 'oort_cloud',
+    };
+    const belt = SOLAR_BELTS_CATALOG.find((b) => b.id === (beltIdMap[featureId] ?? featureId));
 
-    const isComet = featureId === 'solar_comet';
     const title = probe
       ? probe.nameBn
-      : isComet
-      ? 'হ্যালির ধূমকেতু (1P/Halley অ্যানালগ)'
+      : comet
+      ? comet.nameBn
+      : belt
+      ? belt.nameBn
       : sys.star.nameBn;
     const subtitle = probe
       ? `${probe.name} • ${probe.distanceLabel}`
-      : isComet
-      ? 'Eccentric Periodic Comet • e = 0.78'
+      : comet
+      ? comet.subtitleBn
+      : belt
+      ? `${belt.name} • ${belt.spanLabelBn}`
       : `${sys.star.name} • ${sys.star.spectralClass || ''}`;
-    const accent = probe ? probe.color : isComet ? '#7dd3fc' : sys.star.color;
+    const accent = probe ? probe.color : comet ? comet.color : belt ? belt.color : sys.star.color;
     const desc = probe
       ? probe.descriptionBn
-      : isComet
-      ? 'অত্যন্ত উপবৃত্তাকার কক্ষপথে সূর্যকে প্রদক্ষিণকারী বরফ ও ধূলিকণার ধূমকেতু; সূর্যের কাছাকাছি এলে সৌর বায়ুর ধাক্কায় বিপরীত দিকে নীল আয়ন ও সোনালি ধূলির দুটি লেজ তৈরি হয়।'
+      : comet
+      ? comet.descriptionBn
+      : belt
+      ? belt.descriptionBn
       : sys.descriptionBn;
-    const sourceName = probe ? probe.sourceName : isComet ? 'NASA Solar System Comets' : sys.sourceName;
-    const sourceUrl = probe ? probe.sourceUrl : isComet ? 'https://science.nasa.gov/solar-system/comets/' : sys.sourceUrl;
+    const sourceName = probe
+      ? probe.sourceName
+      : comet
+      ? comet.sourceName
+      : belt
+      ? belt.sourceName
+      : sys.sourceName;
+    const sourceUrl = probe
+      ? probe.sourceUrl
+      : comet
+      ? comet.sourceUrl
+      : belt
+      ? belt.sourceUrl
+      : sys.sourceUrl;
 
     const stats: StatItem[] = probe
       ? [
@@ -1193,10 +1227,17 @@ export class InfoPanel {
           ...(probe.launchedYear ? [{ label: 'উৎক্ষেপণ', value: `${toBn(probe.launchedYear)} খ্রিস্টাব্দ` }] : []),
           { label: 'অবস্থান মণ্ডল', value: sys.nameBn },
         ]
-      : isComet
+      : comet
       ? [
-          { label: 'উৎকেন্দ্রিকতা (e)', value: '০.৭৮ (উচ্চ উপবৃত্তাকার)' },
-          { label: 'আয়ন লেজ', value: 'সৌর-বিপরীতমুখী (CO⁺)' },
+          { label: 'অর্ধ-প্রধান অক্ষ', value: `${toBn(comet.semiMajorAU)} AU` },
+          { label: 'উৎকেন্দ্রিকতা (e)', value: toBn(comet.eccentricity) },
+          { label: 'কক্ষপথ কাল', value: `${toBn(comet.orbitPeriodYears)} বছর` },
+          { label: 'কক্ষপথ আনতি', value: `${toBn(comet.inclinationDeg)}°` },
+        ]
+      : belt
+      ? [
+          { label: 'বিস্তৃতি অঞ্চল', value: belt.spanLabelBn },
+          { label: 'অবস্থান মণ্ডল', value: sys.nameBn },
         ]
       : sys.stats;
 

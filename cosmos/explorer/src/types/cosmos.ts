@@ -71,8 +71,33 @@ export interface CosmicObject {
   radiusMpc?: number;
   parentId?: string;
   childIds?: string[];
+  survey?: string;
   summary?: string;
   sources: SourceRef[];
+}
+
+export interface SurveyFootprintRegion {
+  name: string;
+  raMin: number;
+  raMax: number;
+  decMin: number;
+  decMax: number;
+}
+
+export interface SurveyFootprint {
+  id: string;
+  label: string;
+  release: string;
+  coverage: 'partial' | 'full-sky' | 'region';
+  areaDeg2: number;
+  totalObjects: number;
+  color: string;
+  evidence: 'OBS';
+  citation: string;
+  url: string;
+  galacticMaskDeg?: number;
+  regions: SurveyFootprintRegion[];
+  notes: string;
 }
 
 export type LayerId =

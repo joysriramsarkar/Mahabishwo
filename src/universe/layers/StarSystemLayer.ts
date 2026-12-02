@@ -53,13 +53,186 @@ import {
   createRingMesh,
   createAtmosphere,
   createGlowSprite,
-  createNebula,
   disposeObject,
   enablePlanetSurfaceEffects,
   updatePlanetCloudShadowMap,
   enableCloudNightFade,
 } from '../helpers';
-import { mulberry32, gaussianRandom } from '../../utils/math';
+import { mulberry32, gaussianRandom, createFbm2D, clamp, smoothstep } from '../../utils/math';
+
+const starSysDataTexCache = new Map<string, THREE.DataTexture>();
+
+/** Soft beam/jet/tail shader: fades smoothly to alpha=0 toward outer tip (no flat circular cap). */
+const BEAM_FADE_VERTEX = /* glsl */ `
+varying vec3 vLocalPos;
+varying vec3 vViewNormal;
+varying vec3 vViewDir;
+
+void main() {
+  vLocalPos = position;
+  vViewNormal = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewDir = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const BEAM_FADE_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform vec3 uColor;
+uniform float uBaseOpacity;
+uniform float uOpacity;
+uniform float uLength;
+varying vec3 vLocalPos;
+varying vec3 vViewNormal;
+varying vec3 vViewDir;
+
+void main() {
+  float t = clamp(length(vLocalPos) / max(0.001, uLength), 0.0, 1.0);
+  float baseIn = smoothstep(0.0, 0.08, t);
+  float tipFade = pow(smoothstep(1.0, 0.08, t), 1.65);
+  float edgeFade = pow(clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0), 1.35);
+  float alpha = baseIn * tipFade * edgeFade * uBaseOpacity * uOpacity;
+  gl_FragColor = vec4(uColor * (0.95 + 0.65 * (1.0 - t)), alpha);
+}
+`;
+
+/** Pre-baked 256x256 RGBA8 DataTexture for Crab Pulsar Wind Nebula synchrotron filaments. */
+function getPrebakedSynchrotronNebulaDataTexture(): THREE.DataTexture {
+  const key = 'crab_synchrotron_256';
+  const hit = starSysDataTexCache.get(key);
+  if (hit) return hit;
+
+  const size = 256;
+  const buf = new Uint8Array(size * size * 4);
+  const fbmA = createFbm2D(5105, 5, 2.1, 0.52);
+  const fbmB = createFbm2D(5177, 4, 2.2, 0.5);
+
+  for (let y = 0; y < size; y++) {
+    const py = (y / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const px = (x / size) * 2 - 1;
+      const r = Math.hypot(px, py);
+      const idx = (y * size + x) * 4;
+      if (r >= 1.0) {
+        buf[idx] = buf[idx + 1] = buf[idx + 2] = buf[idx + 3] = 0;
+        continue;
+      }
+      const u = x / size;
+      const v = y / size;
+      const warp = fbmB(u * 3.8, v * 3.8);
+      const n = fbmA(u * 4.8 + warp * 1.1, v * 4.8 + warp * 0.9);
+      const fil = Math.pow(1 - Math.abs(n * 2 - 1), 2.4);
+      const radial = smoothstep(1.0, 0.14, r);
+      const density = (0.28 * n + 0.72 * fil) * radial;
+
+      // Synchrotron blue-cyan interior + orange-rose outer supernova filaments
+      const outerT = smoothstep(0.32, 0.88, r);
+      const cr = 56 * (1 - outerT) + 251 * outerT;
+      const cg = 189 * (1 - outerT) + 146 * outerT;
+      const cb = 248 * (1 - outerT) + 92 * outerT;
+
+      buf[idx] = Math.round(clamp(cr, 0, 255));
+      buf[idx + 1] = Math.round(clamp(cg, 0, 255));
+      buf[idx + 2] = Math.round(clamp(cb, 0, 255));
+      buf[idx + 3] = Math.round(clamp(density * 0.55, 0, 1) * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(buf, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  starSysDataTexCache.set(key, tex);
+  return tex;
+}
+
+/** Pre-baked 512x512 RGBA8 DataTexture for the Kuiper Belt icy dust torus beyond Neptune. */
+function getPrebakedKuiperCloudDataTexture(): THREE.DataTexture {
+  const key = 'kuiper_cloud_512';
+  const hit = starSysDataTexCache.get(key);
+  if (hit) return hit;
+
+  const size = 512;
+  const buf = new Uint8Array(size * size * 4);
+  const fbm = createFbm2D(8201, 4, 2.05, 0.5);
+  for (let y = 0; y < size; y++) {
+    const dy = (y / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const dx = (x / size) * 2 - 1;
+      const r = Math.hypot(dx, dy);
+      const idx = (y * size + x) * 4;
+      // Normalized annulus matching 64..86 inside outer radius 88
+      const band = smoothstep(0.68, 0.78, r) * smoothstep(0.99, 0.85, r);
+      if (band <= 0.001) {
+        buf[idx] = buf[idx + 1] = buf[idx + 2] = buf[idx + 3] = 0;
+        continue;
+      }
+      const n = fbm((x / size) * 9, (y / size) * 9);
+      const a = band * (0.45 + 0.55 * n) * 0.34;
+      buf[idx] = 125;
+      buf[idx + 1] = 211;
+      buf[idx + 2] = 252;
+      buf[idx + 3] = Math.round(clamp(a, 0, 1) * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(buf, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  starSysDataTexCache.set(key, tex);
+  return tex;
+}
+
+/** Pre-baked 1024x16 RGBA8 DataTexture for Saturn's Cassini Division & Encke Gap rings. */
+function getSaturnCassiniRingDataTexture(): THREE.DataTexture {
+  const key = 'saturn_cassini_1024';
+  const hit = starSysDataTexCache.get(key);
+  if (hit) return hit;
+
+  const w = 1024;
+  const h = 16;
+  const buf = new Uint8Array(w * h * 4);
+  const fbm = createFbm2D(707, 4, 2.0, 0.5);
+
+  for (let x = 0; x < w; x++) {
+    const t = x / w;
+    // C ring (0.04..0.24), B ring (0.24..0.58), Cassini Division (0.58..0.65), A ring (0.65..0.92), Encke Gap (0.83..0.845), F ring (0.95)
+    const cRing = smoothstep(0.03, 0.08, t) * smoothstep(0.26, 0.22, t) * 0.38;
+    const bRing = smoothstep(0.22, 0.27, t) * smoothstep(0.6, 0.56, t) * 0.92;
+    const aRing = smoothstep(0.63, 0.66, t) * smoothstep(0.93, 0.89, t) * 0.72;
+    const fRing = Math.exp(-Math.pow((t - 0.955) / 0.012, 2)) * 0.45;
+    const cassiniGap = 1.0 - smoothstep(0.575, 0.59, t) * smoothstep(0.655, 0.64, t) * 0.96;
+    const enckeGap = 1.0 - smoothstep(0.825, 0.832, t) * smoothstep(0.85, 0.843, t) * 0.85;
+    const ripple = 0.78 + 0.22 * Math.sin(t * 140 + fbm(t * 32, 0.5) * 6.0);
+    const alpha = clamp((cRing + bRing + aRing + fRing) * cassiniGap * enckeGap * ripple, 0, 1);
+
+    const warmth = 0.75 + 0.25 * fbm(t * 24, 1.2);
+    const cr = Math.round(clamp(236 * warmth, 0, 255));
+    const cg = Math.round(clamp(216 * warmth, 0, 255));
+    const cb = Math.round(clamp(174 * warmth, 0, 255));
+    const ca = Math.round(alpha * 255);
+
+    for (let y = 0; y < h; y++) {
+      const idx = (y * w + x) * 4;
+      buf[idx] = cr;
+      buf[idx + 1] = cg;
+      buf[idx + 2] = cb;
+      buf[idx + 3] = ca;
+    }
+  }
+  const tex = new THREE.DataTexture(buf, w, h, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  starSysDataTexCache.set(key, tex);
+  return tex;
+}
 
 /** One live satellite: rides its pivot, tidally locked, at its real rate. */
 export interface ActiveMoon {
@@ -347,14 +520,21 @@ export class StarSystemLayer implements SceneLayer {
       this.bhLensMesh.frustumCulled = false;
       this.exoticGroup.add(this.bhLensMesh);
 
-      // Relativistic X-ray jets along ±Y
+      // Relativistic X-ray jets along ±Y with smooth alpha taper at outer tips
       [1, -1].forEach((dir) => {
-        const jetGeo = new THREE.CylinderGeometry(1.4, 0.18, 22, 20, 1, true);
-        jetGeo.translate(0, 11, 0);
-        const jetMat = new THREE.MeshBasicMaterial({
-          color: '#38bdf8',
+        const jetLen = 22;
+        const jetGeo = new THREE.CylinderGeometry(1.45, 0.16, jetLen, 24, 1, true);
+        jetGeo.translate(0, jetLen / 2, 0);
+        const jetMat = new THREE.ShaderMaterial({
+          vertexShader: BEAM_FADE_VERTEX,
+          fragmentShader: BEAM_FADE_FRAGMENT,
+          uniforms: {
+            uColor: { value: new THREE.Color('#38bdf8') },
+            uBaseOpacity: { value: 0.46 },
+            uOpacity: { value: 1 },
+            uLength: { value: jetLen },
+          },
           transparent: true,
-          opacity: 0.42,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           side: THREE.DoubleSide,
@@ -451,30 +631,41 @@ export class StarSystemLayer implements SceneLayer {
       this.pulsarRotorGroup.add(beamTilt);
 
       [1, -1].forEach((dir) => {
-        const coneGeo = new THREE.ConeGeometry(4.8, 38, 32, 1, true);
-        coneGeo.translate(0, 19, 0);
-        // Point tip at pulsar: invert so vertex at origin, wide outward
-        coneGeo.rotateX(Math.PI);
-        coneGeo.translate(0, 38, 0);
+        const beamLen = 38;
+        const coneGeo = new THREE.CylinderGeometry(4.6, 0.24, beamLen, 32, 1, true);
+        coneGeo.translate(0, beamLen / 2, 0);
         const outerCone = new THREE.Mesh(
           coneGeo,
-          new THREE.MeshBasicMaterial({
-            color: '#38bdf8',
+          new THREE.ShaderMaterial({
+            vertexShader: BEAM_FADE_VERTEX,
+            fragmentShader: BEAM_FADE_FRAGMENT,
+            uniforms: {
+              uColor: { value: new THREE.Color('#38bdf8') },
+              uBaseOpacity: { value: 0.28 },
+              uOpacity: { value: 1 },
+              uLength: { value: beamLen },
+            },
             transparent: true,
-            opacity: 0.24,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
           })
         );
-        const coreGeo = new THREE.CylinderGeometry(1.1, 0.15, 36, 16, 1, true);
-        coreGeo.translate(0, 18, 0);
+        const coreLen = 34;
+        const coreGeo = new THREE.CylinderGeometry(1.05, 0.14, coreLen, 20, 1, true);
+        coreGeo.translate(0, coreLen / 2, 0);
         const innerBeam = new THREE.Mesh(
           coreGeo,
-          new THREE.MeshBasicMaterial({
-            color: '#e0f2fe',
+          new THREE.ShaderMaterial({
+            vertexShader: BEAM_FADE_VERTEX,
+            fragmentShader: BEAM_FADE_FRAGMENT,
+            uniforms: {
+              uColor: { value: new THREE.Color('#e0f2fe') },
+              uBaseOpacity: { value: 0.62 },
+              uOpacity: { value: 1 },
+              uLength: { value: coreLen },
+            },
             transparent: true,
-            opacity: 0.56,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
@@ -488,7 +679,7 @@ export class StarSystemLayer implements SceneLayer {
       });
       this.exoticGroup.add(this.pulsarRotorGroup);
 
-      // Equatorial synchrotron torus + wispy Crab Pulsar Wind Nebula filaments
+      // Equatorial synchrotron torus + pre-baked DataTexture Crab Pulsar Wind Nebula
       const torus = new THREE.Mesh(
         new THREE.TorusGeometry(9.5, 1.15, 16, 72),
         new THREE.MeshBasicMaterial({
@@ -516,12 +707,22 @@ export class StarSystemLayer implements SceneLayer {
       innerRing.rotation.x = Math.PI / 2 + 0.16;
       this.exoticGroup.add(innerRing);
 
-      // Synchrotron nebula filament clouds around pulsar
-      [0, 1, 2].forEach((idx) => {
-        const neb = createNebula('#38bdf8', '#fb923c', '#e0f2fe', 58, 0.28, 7.1 + idx * 2.4, 3.2);
-        neb.mesh.rotation.set(-Math.PI / 2 + idx * 0.45, idx * 0.8, 0);
-        this.animatedMaterials.push(neb.material);
-        this.exoticGroup.add(neb.mesh);
+      // Smooth pre-baked DataTexture synchrotron nebula planes (no harsh pixel noise)
+      const synchTex = getPrebakedSynchrotronNebulaDataTexture();
+      [0, 1].forEach((idx) => {
+        const nebMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(46, 46),
+          new THREE.MeshBasicMaterial({
+            map: synchTex,
+            transparent: true,
+            opacity: idx === 0 ? 0.68 : 0.42,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        nebMesh.rotation.set(-Math.PI / 2 + idx * 0.48, idx * 0.85, 0);
+        this.exoticGroup.add(nebMesh);
       });
     }
 
@@ -717,29 +918,44 @@ export class StarSystemLayer implements SceneLayer {
       });
 
       const kuiperBands = [
-        { from: 66.0, to: 74.0, count: 950, periodDays: 88000 },
-        { from: 74.0, to: 82.0, count: 850, periodDays: 118000 },
+        { from: 66.0, to: 74.0, count: 1100, periodDays: 88000 },
+        { from: 74.0, to: 82.0, count: 1000, periodDays: 118000 },
       ];
       kuiperBands.forEach((band) => {
         const data = buildStarData(band.count, () => {
           const r = band.from + rand() * (band.to - band.from);
           const a = rand() * Math.PI * 2;
-          const shade = 0.4 + rand() * 0.35;
+          const shade = 0.45 + rand() * 0.35;
           return {
             pos: [
               Math.cos(a) * r + gaussianRandom(rand) * 0.9,
               gaussianRandom(rand) * 1.1,
               Math.sin(a) * r + gaussianRandom(rand) * 0.9,
             ],
-            color: new THREE.Color(shade * 0.68, shade * 0.86, shade),
-            size: 0.26 + rand() * 0.42,
+            color: new THREE.Color(shade * 0.68, shade * 0.88, shade),
+            size: 0.28 + rand() * 0.44,
             seed: rand(),
           };
         });
-        const { points, material } = createStarPoints(data, 0.65);
+        const { points, material } = createStarPoints(data, 0.7);
         this.group.add(points);
         this.beltBands.push({ points, material, rate: TWO_PI / band.periodDays });
       });
+
+      // Pre-baked DataTexture Kuiper Belt icy dust cloud annulus beyond Neptune
+      const kuiperCloudMesh = new THREE.Mesh(
+        new THREE.PlaneGeometry(176, 176),
+        new THREE.MeshBasicMaterial({
+          map: getPrebakedKuiperCloudDataTexture(),
+          transparent: true,
+          opacity: 0.55,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        })
+      );
+      kuiperCloudMesh.rotation.x = -Math.PI / 2;
+      this.exoticGroup.add(kuiperCloudMesh);
 
       const oortData = buildStarData(1300, () => {
         const r = 104 + rand() * 34;
@@ -778,23 +994,37 @@ export class StarSystemLayer implements SceneLayer {
       cometPlane.add(cometBody);
 
       const nucleus = new THREE.Mesh(
-        new THREE.SphereGeometry(0.26, 16, 16),
+        new THREE.SphereGeometry(0.28, 16, 16),
         new THREE.MeshBasicMaterial({ color: '#f8fafc' })
       );
       cometBody.add(nucleus);
 
-      const comaGlow = createGlowSprite('#7dd3fc', 2.4, 0.85, '#ffffff');
+      const cometPick = new THREE.Mesh(
+        new THREE.SphereGeometry(1.5, 10, 10),
+        new THREE.MeshBasicMaterial({ transparent: true, opacity: 0, depthWrite: false, colorWrite: false })
+      );
+      cometPick.userData = { pickType: 'comet', id: 'halley_comet', systemId };
+      cometBody.add(cometPick);
+
+      const comaGlow = createGlowSprite('#7dd3fc', 2.6, 0.9, '#ffffff');
       cometBody.add(comaGlow);
 
-      const ionGeo = new THREE.ConeGeometry(0.45, 7.5, 16, 1, true);
-      ionGeo.translate(0, 3.75, 0);
+      const ionLen = 8.6;
+      const ionGeo = new THREE.CylinderGeometry(0.52, 0.08, ionLen, 16, 1, true);
+      ionGeo.translate(0, ionLen / 2, 0);
       ionGeo.rotateX(Math.PI / 2);
       const ionTail = new THREE.Mesh(
         ionGeo,
-        new THREE.MeshBasicMaterial({
-          color: '#38bdf8',
+        new THREE.ShaderMaterial({
+          vertexShader: BEAM_FADE_VERTEX,
+          fragmentShader: BEAM_FADE_FRAGMENT,
+          uniforms: {
+            uColor: { value: new THREE.Color('#38bdf8') },
+            uBaseOpacity: { value: 0.52 },
+            uOpacity: { value: 1 },
+            uLength: { value: ionLen },
+          },
           transparent: true,
-          opacity: 0.38,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -802,15 +1032,22 @@ export class StarSystemLayer implements SceneLayer {
       );
       cometBody.add(ionTail);
 
-      const dustGeo = new THREE.ConeGeometry(0.75, 5.2, 16, 1, true);
-      dustGeo.translate(0, 2.6, 0);
+      const dustLen = 6.2;
+      const dustGeo = new THREE.CylinderGeometry(0.86, 0.12, dustLen, 16, 1, true);
+      dustGeo.translate(0, dustLen / 2, 0);
       dustGeo.rotateX(Math.PI / 2);
       const dustTail = new THREE.Mesh(
         dustGeo,
-        new THREE.MeshBasicMaterial({
-          color: '#fde68a',
+        new THREE.ShaderMaterial({
+          vertexShader: BEAM_FADE_VERTEX,
+          fragmentShader: BEAM_FADE_FRAGMENT,
+          uniforms: {
+            uColor: { value: new THREE.Color('#fde68a') },
+            uBaseOpacity: { value: 0.34 },
+            uOpacity: { value: 1 },
+            uLength: { value: dustLen },
+          },
           transparent: true,
-          opacity: 0.24,
           side: THREE.DoubleSide,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
@@ -989,7 +1226,7 @@ export class StarSystemLayer implements SceneLayer {
           outer,
           pData.hasRings ? '#f5e6c4' : '#93c5fd',
           pData.radius,
-          TextureFactory.getRingTexture(pData.hasRings ? 7 : 13)
+          pData.hasRings ? getSaturnCassiniRingDataTexture() : TextureFactory.getRingTexture(13)
         );
         ring.mesh.rotation.x = Math.PI / 2;
         tiltGroup.add(ring.mesh);
@@ -1093,6 +1330,11 @@ export class StarSystemLayer implements SceneLayer {
       });
     });
     this.probes.forEach((pr) => targets.push(pr.pickMesh));
+    this.comets.forEach((c) => {
+      c.bodyGroup.children.forEach((ch) => {
+        if (ch.userData?.pickType === 'comet') targets.push(ch);
+      });
+    });
     if (this.starMesh) targets.push(this.starMesh);
     if (this.companion) targets.push(this.companion.mesh);
     return targets;

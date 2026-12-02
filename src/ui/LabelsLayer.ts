@@ -366,7 +366,7 @@ export class LabelsLayer {
 
     const topLimit = 104;
     const bottomLimit = h - 78;
-    const rightLimit = w >= 900 ? (this.state.showInfo ? w - 385 : w - 108) : w - 24;
+    const rightLimit = w >= 900 ? (this.state.showInfo ? w - 418 : w - 108) : w - 24;
     const leftLimit = w >= 900 && this.state.showControls ? 320 : 24;
 
     const obsAgeNorm = THREE.MathUtils.clamp(this.state.cosmicAge / 13.8, 0, 1);
@@ -425,11 +425,12 @@ export class LabelsLayer {
         return;
       }
 
-      // Keep observable-universe pins clear of HUD, Controls & InfoPanel
+      // Keep pins clear of HUD, Controls, Zoom rail & InfoPanel
+      const hw = pin.halfW;
       if (scale === ScaleLevel.OBSERVABLE_UNIVERSE && w >= 900) {
         const basePrio = pin.priority ?? 60;
         if (isSelected || basePrio >= 80) {
-          x = Math.max(leftLimit + pin.halfW, Math.min(rightLimit - pin.halfW, x));
+          x = Math.max(leftLimit + hw + 6, Math.min(rightLimit - hw - 6, x));
           y = Math.max(topLimit, Math.min(bottomLimit, y));
         } else if (x < leftLimit || x > rightLimit || y < topLimit - 8 || y > bottomLimit + 8) {
           pin.el.style.opacity = '0';
@@ -454,11 +455,14 @@ export class LabelsLayer {
     candidates.sort((a, b) => b.prio - a.prio);
 
     const placed: Array<{ x: number; y: number; hw: number }> = [];
-    const offsetsHigh = [0, -28, 28, -56, 56];
-    const offsetsLow = [0, 28];
+    const offsetsHigh = [0, -30, 30, -60, 60];
+    const offsetsLow = [0, 30, -30];
 
     candidates.forEach(({ pin, x, y, prio, isSelected }) => {
       const hw = pin.halfW;
+      const minX = leftLimit + hw + 6;
+      const maxX = Math.max(minX, rightLimit - hw - 6);
+      const finalX = Math.max(minX, Math.min(maxX, x));
       const offsets = isSelected || prio >= 85 ? offsetsHigh : offsetsLow;
       let chosenY: number | null = null;
 
@@ -466,7 +470,7 @@ export class LabelsLayer {
         const cy = y + dy;
         if (cy < topLimit || cy > bottomLimit) continue;
         const collides = placed.some(
-          (p) => Math.abs(p.y - cy) < 28 && Math.abs(p.x - x) < p.hw + hw + 10
+          (p) => Math.abs(p.y - cy) < 30 && Math.abs(p.x - finalX) < p.hw + hw + 12
         );
         if (!collides) {
           chosenY = cy;
@@ -484,7 +488,6 @@ export class LabelsLayer {
         }
       }
 
-      const finalX = Math.max(leftLimit + Math.min(hw, 48), Math.min(rightLimit - Math.min(hw, 48), x));
       placed.push({ x: finalX, y: chosenY, hw });
       pin.el.style.left = `${finalX}px`;
       pin.el.style.top = `${chosenY}px`;

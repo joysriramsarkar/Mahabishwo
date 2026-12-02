@@ -369,6 +369,9 @@ async function boot(): Promise<void> {
           sceneManager.focusStarSystemFeature(hit.systemId || state.activeSystemId, hit.id);
         }
         break;
+      case 'comet':
+        sceneManager.focusStarSystemFeature(hit.systemId || 'solar', 'solar_comet');
+        break;
       case 'star': {
         const sys = STAR_SYSTEMS_CATALOG[hit.systemId || state.activeSystemId];
         const starR = sys?.star.radius ?? 4.8;
@@ -480,8 +483,8 @@ async function boot(): Promise<void> {
       state.elapsedSimDays += dt * state.rotationSpeed * SIM_DAYS_PER_SECOND;
     }
 
-    cameraCtrl.update(dt);
     sceneManager.update(dt, state);
+    cameraCtrl.update(dt);
     ui.update();
     engine.render(dt);
 

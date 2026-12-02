@@ -1,14 +1,14 @@
 /**
  * Scale 2: Galaxy Cluster / Local Group & Nearby Galaxies (~10–60 Mly).
- * Renders ALL 19 catalog galaxies with distinct 3D morphologies:
- * - Grand & barred spirals (Milky Way, Andromeda, Triangulum, M81, Whirlpool M51 + companion, Pinwheel M101)
- * - Starburst edge-on disks (M82 with bipolar crimson H-alpha superwind plumes, Sculptor NGC 253, IC 10)
- * - Dust-laned active radio galaxy (Centaurus A with warped dust lane & twin relativistic jets)
- * - Supergiant elliptical with 5,000-ly relativistic plasma jet (Messier 87 in Virgo Cluster)
- * - Edge-on lenticular halo + dust ring (Sombrero Galaxy M104)
- * - Irregular & dwarf satellites (LMC, SMC, M32, M110, NGC 6822, Sagittarius & Fornax Dwarfs + tidal streams)
- * Plus neighboring galaxy groups (Virgo, Fornax, M81, Cen A, Sculptor, Leo I, M101, Canes Venatici)
- * and Inter-Galactic Medium (IGM) warm plasma bridges.
+ * Renders ALL 19 catalog galaxies with bespoke 3D morphologies & pre-baked
+ * DataTexture sprites/dust lanes (zero expensive GLSL noise loops):
+ * - Grand & barred spirals with carved dark dust lanes (M31 concentric rings,
+ *   M51 grand-design + NGC 5195 companion, M101 HII arms, M81, Milky Way, M33)
+ * - Sombrero Galaxy (M104) glowing bulge + pre-baked dark equatorial dust ring
+ * - Centaurus A warped dark dust belt + twin relativistic radio jets & lobes
+ * - Messier 87 cD elliptical halo + tapered relativistic plasma jet DataTexture
+ * - M82 starburst edge-on disk with bipolar crimson H-alpha superwind plumes
+ * - Neighboring galaxy groups & flowing volumetric DataTexture IGM plasma streams
  */
 import * as THREE from 'three';
 import { AppState, GalaxyClusterData, GalaxyData, SceneLayer } from '../../core/types';
@@ -16,17 +16,7 @@ import { GALAXIES, GALAXY_CLUSTERS } from '../../data/cosmicData';
 import { EXTRA_GALAXIES, EXTRA_GALAXY_CLUSTERS } from '../../data/cosmicWebCatalog';
 import { buildStarData, createStarPoints, createGlowSprite } from '../helpers';
 import { mulberry32, gaussianRandom, densityBrightness, densityPointScale } from '../../utils/math';
-
-function mergeById<T extends { id: string }>(base: T[], extra: T[]): T[] {
-  const seen = new Set<string>();
-  const out: T[] = [];
-  for (const item of [...base, ...extra]) {
-    if (seen.has(item.id)) continue;
-    seen.add(item.id);
-    out.push(item);
-  }
-  return out;
-}
+import { getBakedFilamentHaloTexture, mergeById } from './ObservableUniverseLayer';
 
 const GALAXY_TILTS: Record<string, [number, number, number]> = {
   milkyway: [0.18, 0.0, -0.12],
@@ -50,53 +40,195 @@ const GALAXY_TILTS: Record<string, [number, number, number]> = {
   sculptor_ngc253: [1.24, 0.4, -0.24],
 };
 
-const spiralTexCache = new Map<string, THREE.CanvasTexture>();
+const spiralDataTexCache = new Map<string, THREE.DataTexture>();
+let cachedSombreroRingTex: THREE.DataTexture | null = null;
+let cachedCenADustTex: THREE.DataTexture | null = null;
+let cachedJetBeamTex: THREE.DataTexture | null = null;
 
-function makeMiniSpiralTexture(colorHex: string, barred: boolean, arms = 3): THREE.CanvasTexture {
-  const key = `${colorHex}_${barred ? 'B' : 'S'}_${arms}`;
-  const cached = spiralTexCache.get(key);
+function finalizeDataTexture(
+  data: Uint8Array<ArrayBuffer>,
+  w: number,
+  h: number
+): THREE.DataTexture {
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+/** Pre-bake spiral galaxy disk DataTexture with realistic dark dust lanes. */
+function getBakedSpiralDustTexture(
+  colorHex: string,
+  barred: boolean,
+  arms: number,
+  style: 'm31' | 'm51' | 'standard'
+): THREE.DataTexture {
+  const key = `${colorHex}_${barred ? 'B' : 'S'}_${arms}_${style}`;
+  const cached = spiralDataTexCache.get(key);
   if (cached) return cached;
 
   const size = 256;
-  const canvas = document.createElement('canvas');
-  canvas.width = size;
-  canvas.height = size;
-  const ctx = canvas.getContext('2d')!;
-  const rand = mulberry32((barred ? 901 : 902) + arms * 37);
-  const cx = size / 2;
-  const cy = size / 2;
+  const data = new Uint8Array(size * size * 4);
   const col = new THREE.Color(colorHex);
-  const rC = Math.round(col.r * 255);
-  const gC = Math.round(col.g * 255);
-  const bC = Math.round(col.b * 255);
+  const rC = col.r * 255;
+  const gC = col.g * 255;
+  const bC = col.b * 255;
+  const winding = style === 'm31' ? 5.6 : style === 'm51' ? 4.4 : 3.9;
 
-  const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 0.24);
-  core.addColorStop(0, 'rgba(255,246,230,0.92)');
-  core.addColorStop(0.45, `rgba(${rC},${gC},${bC},0.42)`);
-  core.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = core;
-  ctx.fillRect(0, 0, size, size);
+  for (let y = 0; y < size; y++) {
+    const ny = (y / (size - 1)) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const nx = (x / (size - 1)) * 2 - 1;
+      const r = Math.hypot(nx, ny);
+      const idx = (y * size + x) * 4;
+      if (r >= 1.0) {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+        data[idx + 3] = 0;
+        continue;
+      }
 
-  const armCount = barred ? 2 : arms;
-  for (let i = 0; i < 2200; i++) {
-    const arm = i % armCount;
-    const t = Math.pow(rand(), 0.72);
-    const r = (0.06 + t * 0.42) * size;
-    const ang = (arm / armCount) * Math.PI * 2 + t * 3.8 + gaussianRandom(rand) * 0.24;
-    const x = cx + Math.cos(ang) * r;
-    const y = cy + Math.sin(ang) * r;
-    const alpha = (1 - t * 0.65) * (0.04 + rand() * 0.06);
-    ctx.fillStyle = t < 0.25 ? `rgba(255,235,205,${alpha})` : `rgba(${rC},${gC},${bC},${alpha})`;
-    ctx.beginPath();
-    ctx.arc(x, y, 0.9 + rand() * 2.1, 0, Math.PI * 2);
-    ctx.fill();
+      const ang = Math.atan2(ny, nx);
+      const edgeFade = Math.pow(Math.max(0, 1 - r), 1.55);
+      const bulge = Math.exp(-r * r * 28.0);
+
+      // Bar contribution for barred spirals
+      const barMask = barred
+        ? Math.exp(-Math.pow(ny * 5.5, 2) - Math.pow(nx * 2.2, 2)) * 0.72
+        : 0;
+
+      // Spiral arms + inner trailing dark dust lane
+      const phase = arms * (ang - winding * Math.pow(Math.max(0.02, r), 0.72));
+      const armWave = 0.5 + 0.5 * Math.cos(phase);
+      const armRidge = Math.pow(armWave, style === 'm51' ? 2.4 : 1.8);
+      const dustWave = 0.5 + 0.5 * Math.cos(phase + 0.42);
+      const dustLane =
+        style === 'm31'
+          ? Math.pow(0.5 + 0.5 * Math.sin(r * 34.0 + Math.cos(ang * 2) * 0.4), 3.0) *
+            Math.max(0, 1 - Math.abs(r - 0.46) * 2.2)
+          : Math.pow(dustWave, 3.2) * (r > 0.14 && r < 0.8 ? 1 : 0);
+
+      const starLight = Math.min(
+        1,
+        bulge * 1.1 + barMask + armRidge * edgeFade * (0.58 + 0.42 * (1 - r))
+      );
+      const dustAtten = 1 - Math.min(0.68, dustLane * 0.65);
+
+      const coreMix = Math.min(1, bulge * 1.15 + barMask * 0.8 + (1 - r) * 0.25);
+      let rr = (255 * coreMix + rC * (1 - coreMix)) * starLight * dustAtten;
+      let gg = (238 * coreMix + gC * (1 - coreMix)) * starLight * dustAtten;
+      let bb = (205 * coreMix + bC * (1 - coreMix)) * starLight * dustAtten;
+
+      if (style === 'm51' && armRidge > 0.68 && r > 0.24 && r < 0.78) {
+        // H-alpha star-forming pink tint along grand spiral ridges
+        rr = Math.min(255, rr + 52 * armRidge * edgeFade);
+        bb = Math.min(255, bb + 26 * armRidge * edgeFade);
+      }
+
+      const alpha = Math.min(1, (bulge * 0.95 + barMask * 0.8 + (0.28 + 0.72 * armRidge) * edgeFade) * (0.45 + 0.55 * dustAtten));
+      data[idx] = Math.min(255, Math.max(0, Math.round(rr)));
+      data[idx + 1] = Math.min(255, Math.max(0, Math.round(gg)));
+      data[idx + 2] = Math.min(255, Math.max(0, Math.round(bb)));
+      data[idx + 3] = Math.min(255, Math.max(0, Math.round(alpha * 255)));
+    }
   }
 
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  spiralTexCache.set(key, tex);
+  const tex = finalizeDataTexture(data, size, size);
+  spiralDataTexCache.set(key, tex);
   return tex;
+}
+
+/** Pre-bake Sombrero Galaxy (M104) dark equatorial dust lane + golden rim DataTexture. */
+function getBakedSombreroRingTexture(): THREE.DataTexture {
+  if (cachedSombreroRingTex) return cachedSombreroRingTex;
+  const size = 256;
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const ny = (y / (size - 1)) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const nx = (x / (size - 1)) * 2 - 1;
+      const r = Math.hypot(nx, ny);
+      const idx = (y * size + x) * 4;
+      if (r < 0.36 || r > 0.98) {
+        data[idx] = 0;
+        data[idx + 1] = 0;
+        data[idx + 2] = 0;
+        data[idx + 3] = 0;
+        continue;
+      }
+      const rimGlow = Math.exp(-Math.pow((r - 0.56) / 0.16, 2));
+      const darkBelt = Math.exp(-Math.pow((r - 0.72) / 0.065, 2));
+      const outerRim = Math.exp(-Math.pow((r - 0.82) / 0.08, 2));
+      const dustFactor = 1 - darkBelt * 0.88;
+      const lum = Math.min(1, rimGlow * 0.82 + outerRim * 0.55) * dustFactor;
+      const alpha = Math.min(1, rimGlow * 0.7 + darkBelt * 0.85 + outerRim * 0.45);
+      data[idx] = Math.round(250 * lum + 24 * darkBelt);
+      data[idx + 1] = Math.round(220 * lum + 16 * darkBelt);
+      data[idx + 2] = Math.round(165 * lum + 12 * darkBelt);
+      data[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  cachedSombreroRingTex = finalizeDataTexture(data, size, size);
+  return cachedSombreroRingTex;
+}
+
+/** Pre-bake Centaurus A warped dark equatorial dust belt DataTexture. */
+function getBakedCenADustTexture(): THREE.DataTexture {
+  if (cachedCenADustTex) return cachedCenADustTex;
+  const w = 256;
+  const h = 128;
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const ny = (y / (h - 1)) * 2 - 1;
+    for (let x = 0; x < w; x++) {
+      const nx = (x / (w - 1)) * 2 - 1;
+      const warp = Math.sin(nx * 2.6) * 0.24 + Math.cos(nx * 5.2) * 0.06;
+      const dy = Math.abs(ny - warp);
+      const band = Math.exp(-Math.pow(dy / 0.28, 2));
+      const ends = Math.pow(Math.max(0, 1 - Math.abs(nx)), 0.7);
+      const rift = 0.72 + 0.28 * Math.sin(nx * 14 + ny * 9);
+      const alpha = Math.min(0.88, band * ends * rift);
+      const idx = (y * w + x) * 4;
+      data[idx] = 22;
+      data[idx + 1] = 14;
+      data[idx + 2] = 12;
+      data[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+  cachedCenADustTex = finalizeDataTexture(data, w, h);
+  return cachedCenADustTex;
+}
+
+/** Pre-bake tapered relativistic plasma jet DataTexture (fades smoothly to 0 at tip). */
+function getBakedJetBeamTexture(): THREE.DataTexture {
+  if (cachedJetBeamTex) return cachedJetBeamTex;
+  const w = 128;
+  const h = 64;
+  const data = new Uint8Array(w * h * 4);
+  for (let y = 0; y < h; y++) {
+    const ny = (y / (h - 1)) * 2 - 1;
+    for (let x = 0; x < w; x++) {
+      const t = x / (w - 1); // 0 = base near BH, 1 = outer tip
+      const halfWidth = 0.14 + t * 0.42;
+      const radial = Math.exp(-Math.pow(ny / halfWidth, 2));
+      const axial = Math.pow(Math.max(0, 1 - t), 1.35) * Math.min(1, t * 8 + 0.25);
+      const knot = 0.78 + 0.22 * Math.sin(t * 22);
+      const a = Math.min(1, radial * axial * knot);
+      const idx = (y * w + x) * 4;
+      data[idx] = Math.round(215 - t * 90);
+      data[idx + 1] = Math.round(240 - t * 45);
+      data[idx + 2] = 255;
+      data[idx + 3] = Math.round(a * 255);
+    }
+  }
+  cachedJetBeamTex = finalizeDataTexture(data, w, h);
+  return cachedJetBeamTex;
 }
 
 export class LocalGroupLayer implements SceneLayer {
@@ -109,11 +241,17 @@ export class LocalGroupLayer implements SceneLayer {
   private starMaterials: THREE.ShaderMaterial[] = [];
   private glows: THREE.Sprite[] = [];
   private glowBaseSizes: number[] = [];
+  private igmCurves: THREE.QuadraticBezierCurve3[] = [];
+  private igmFlowPoints: THREE.Points | null = null;
+  private igmFlowPhases: Float32Array = new Float32Array(0);
+  private igmFlowCurves: Uint16Array = new Uint16Array(0);
+  private igmFlowMat: THREE.ShaderMaterial | null = null;
 
   constructor() {
     const rand = mulberry32(31337);
     const allGalaxies: GalaxyData[] = mergeById(GALAXIES, EXTRA_GALAXIES);
     const allClusters: GalaxyClusterData[] = mergeById(GALAXY_CLUSTERS, EXTRA_GALAXY_CLUSTERS);
+    const igmHaloTex = getBakedFilamentHaloTexture();
 
     const pickMat = new THREE.MeshBasicMaterial({
       transparent: true,
@@ -122,7 +260,7 @@ export class LocalGroupLayer implements SceneLayer {
       colorWrite: false,
     });
 
-    // --- 1. Render ALL 19 Galaxies with Bespoke 3D Morphologies ---
+    // --- 1. Render ALL 19 Galaxies with Bespoke 3D Morphologies & DataTexture Dust Lanes ---
     allGalaxies.forEach((g) => {
       const pos = new THREE.Vector3(...g.position);
       const rawSize = 3.2 + Math.pow(Math.max(4, g.diameterKly), 0.65) * 0.48;
@@ -140,7 +278,6 @@ export class LocalGroupLayer implements SceneLayer {
       gGroup.rotation.set(tilt[0], tilt[1], tilt[2]);
       this.haloGroup.add(gGroup);
 
-      // Soft outer halo & bright nucleus
       const haloSize = size * (isSpiral || isLenticular ? 0.95 : isElliptical ? 1.15 : 0.78);
       const halo = createGlowSprite(g.color, haloSize, isElliptical ? 0.28 : 0.22);
       gGroup.add(halo);
@@ -153,16 +290,23 @@ export class LocalGroupLayer implements SceneLayer {
       this.glows.push(core);
       this.glowBaseSizes.push(coreSize);
 
-      // Tilted 3D disk plane for spirals & edge-on starburst disks
+      // Pre-baked DataTexture spiral disk with carved dark dust lanes
       if (isSpiral || (isStarburst && g.id !== 'ic_10')) {
         const armCount = g.type === 'barred-spiral' || g.id === 'whirlpool' ? 2 : 3;
-        const diskTex = makeMiniSpiralTexture(g.color, g.type === 'barred-spiral', armCount);
+        const style: 'm31' | 'm51' | 'standard' =
+          g.id === 'andromeda' ? 'm31' : g.id === 'whirlpool' ? 'm51' : 'standard';
+        const diskTex = getBakedSpiralDustTexture(
+          g.color,
+          g.type === 'barred-spiral',
+          armCount,
+          style
+        );
         const disk = new THREE.Mesh(
-          new THREE.PlaneGeometry(size * 1.35, size * 1.35),
+          new THREE.PlaneGeometry(size * 1.4, size * 1.4),
           new THREE.MeshBasicMaterial({
             map: diskTex,
             transparent: true,
-            opacity: isStarburst ? 0.5 : 0.58,
+            opacity: isStarburst ? 0.56 : 0.68,
             blending: THREE.AdditiveBlending,
             depthWrite: false,
             side: THREE.DoubleSide,
@@ -172,7 +316,6 @@ export class LocalGroupLayer implements SceneLayer {
         gGroup.add(disk);
       }
 
-      // Click/tap pick sphere
       const pick = new THREE.Mesh(
         new THREE.SphereGeometry(Math.max(4.6, size * 0.62), 12, 12),
         pickMat
@@ -181,7 +324,6 @@ export class LocalGroupLayer implements SceneLayer {
       gGroup.add(pick);
       this.pickTargets.push(pick);
 
-      // Build morphological particle distribution + special jets/plumes/dust/companions
       const particleItems: Array<{ pos: [number, number, number]; color: THREE.Color; size: number }> = [];
       const baseColor = new THREE.Color(g.color);
       const warmCore = new THREE.Color('#fde6c4');
@@ -220,14 +362,13 @@ export class LocalGroupLayer implements SceneLayer {
           particleItems.push({ pos: [sx, sy, sz], color: c, size: 0.28 + rand() * 0.48 });
         }
 
-        // Whirlpool M51 companion galaxy NGC 5195 + tidal bridge
         if (g.id === 'whirlpool') {
           const compPos = new THREE.Vector3(size * 0.76, size * 0.06, size * 0.18);
-          const compGlow = createGlowSprite('#fde68a', size * 0.42, 0.72, '#ffffff');
+          const compGlow = createGlowSprite('#fde68a', size * 0.44, 0.74, '#ffffff');
           compGlow.position.copy(compPos);
           gGroup.add(compGlow);
           this.glows.push(compGlow);
-          this.glowBaseSizes.push(size * 0.42);
+          this.glowBaseSizes.push(size * 0.44);
 
           for (let k = 0; k < 220; k++) {
             const r = Math.abs(gaussianRandom(rand)) * size * 0.12;
@@ -255,7 +396,7 @@ export class LocalGroupLayer implements SceneLayer {
           }
         }
       } else if (isLenticular) {
-        // Sombrero Galaxy (M104): huge golden spheroidal halo + sharp outer stellar & dust ring
+        // Sombrero Galaxy (M104): golden spheroidal halo + pre-baked dark dust lane DataTexture ring
         for (let i = 0; i < 650; i++) {
           const r = Math.abs(gaussianRandom(rand)) * size * 0.26;
           const th = rand() * Math.PI * 2;
@@ -280,21 +421,20 @@ export class LocalGroupLayer implements SceneLayer {
           });
         }
 
-        // Translucent dark dust lane ring around Sombrero's equator
-        const dustRing = new THREE.Mesh(
-          new THREE.RingGeometry(size * 0.52, size * 0.74, 64),
+        const sombDisk = new THREE.Mesh(
+          new THREE.PlaneGeometry(size * 1.65, size * 1.65),
           new THREE.MeshBasicMaterial({
-            color: '#17120e',
+            map: getBakedSombreroRingTexture(),
             transparent: true,
-            opacity: 0.62,
+            opacity: 0.88,
             side: THREE.DoubleSide,
             depthWrite: false,
           })
         );
-        dustRing.rotation.x = -Math.PI / 2;
-        gGroup.add(dustRing);
+        sombDisk.rotation.x = -Math.PI / 2;
+        sombDisk.renderOrder = 2;
+        gGroup.add(sombDisk);
       } else if (isStarburst) {
-        // Edge-on dusty starburst bar/disk (M82, NGC 253) or clumpy IC 10
         const count = g.id === 'ic_10' ? 520 : 920;
         for (let i = 0; i < count; i++) {
           const isDisk = g.id !== 'ic_10';
@@ -306,11 +446,18 @@ export class LocalGroupLayer implements SceneLayer {
         }
 
         if (g.id === 'm82') {
-          // Iconic bipolar crimson H-alpha superwind plumes shooting along +Y and -Y!
           for (const dir of [-1, 1]) {
-            const plumeSprite = createGlowSprite('#fb7185', size * 0.62, 0.46, '#fecdd3');
-            plumeSprite.position.set(0, dir * size * 0.38, 0);
-            plumeSprite.scale.set(size * 0.45, size * 0.85, 1);
+            const plumeMat = new THREE.SpriteMaterial({
+              map: igmHaloTex,
+              color: new THREE.Color('#fb7185'),
+              transparent: true,
+              opacity: 0.44,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+            });
+            const plumeSprite = new THREE.Sprite(plumeMat);
+            plumeSprite.position.set(0, dir * size * 0.42, 0);
+            plumeSprite.scale.set(size * 0.48, size * 0.92, 1);
             gGroup.add(plumeSprite);
             this.glows.push(plumeSprite);
             this.glowBaseSizes.push(size * 0.62);
@@ -329,7 +476,6 @@ export class LocalGroupLayer implements SceneLayer {
           }
         }
       } else if (isElliptical) {
-        // Giant ellipticals (M87, Centaurus A, compact M32)
         const count = g.id === 'm32' ? 420 : 1050;
         for (let i = 0; i < count; i++) {
           const r = Math.abs(gaussianRandom(rand)) * size * 0.28;
@@ -344,43 +490,43 @@ export class LocalGroupLayer implements SceneLayer {
         }
 
         if (g.id === 'centaurus_a') {
-          // Warped dark equatorial dust lane across Cen A
+          // Pre-baked warped dark dust lane DataTexture slicing across Cen A's elliptical bulge
           const dustPlane = new THREE.Mesh(
-            new THREE.PlaneGeometry(size * 1.05, size * 0.2),
+            new THREE.PlaneGeometry(size * 1.15, size * 0.36),
             new THREE.MeshBasicMaterial({
-              color: '#18110e',
+              map: getBakedCenADustTexture(),
               transparent: true,
-              opacity: 0.72,
+              opacity: 0.88,
               side: THREE.DoubleSide,
               depthWrite: false,
             })
           );
           dustPlane.rotation.z = 0.08;
+          dustPlane.renderOrder = 2;
           gGroup.add(dustPlane);
 
-          // Twin relativistic radio/X-ray jets + radio lobes
+          const jetTex = getBakedJetBeamTexture();
           for (const dir of [-1, 1]) {
-            const lobe = createGlowSprite('#a78bfa', size * 0.58, 0.32, '#38bdf8');
+            const lobe = createGlowSprite('#a78bfa', size * 0.62, 0.34, '#38bdf8');
             lobe.position.set(0, dir * size * 0.92, 0);
             gGroup.add(lobe);
             this.glows.push(lobe);
-            this.glowBaseSizes.push(size * 0.58);
+            this.glowBaseSizes.push(size * 0.62);
 
-            const jetPts = [
-              new THREE.Vector3(0, 0, 0),
-              new THREE.Vector3(0, dir * size * 1.15, 0),
-            ];
-            const jetLine = new THREE.Line(
-              new THREE.BufferGeometry().setFromPoints(jetPts),
-              new THREE.LineBasicMaterial({
-                color: '#7dd3fc',
+            const jetMesh = new THREE.Mesh(
+              new THREE.PlaneGeometry(size * 1.2, size * 0.22),
+              new THREE.MeshBasicMaterial({
+                map: jetTex,
                 transparent: true,
                 opacity: 0.72,
                 blending: THREE.AdditiveBlending,
                 depthWrite: false,
+                side: THREE.DoubleSide,
               })
             );
-            gGroup.add(jetLine);
+            jetMesh.position.set(0, dir * size * 0.6, 0);
+            jetMesh.rotation.z = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+            gGroup.add(jetMesh);
 
             for (let k = 0; k < 65; k++) {
               const t = rand();
@@ -396,30 +542,34 @@ export class LocalGroupLayer implements SceneLayer {
         }
 
         if (g.id === 'm87') {
-          // Iconic 5,000-ly one-sided relativistic plasma jet blasting from M87*
+          // Pre-baked tapered relativistic plasma jet DataTexture + soft golden cD envelope
           const jetDir = new THREE.Vector3(0.85, 0.46, 0.25).normalize();
-          const jetEnd = jetDir.clone().multiplyScalar(size * 1.48);
-          const jetLine = new THREE.Line(
-            new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(0, 0, 0), jetEnd]),
-            new THREE.LineBasicMaterial({
-              color: '#bae6fd',
+          const jetTex = getBakedJetBeamTexture();
+          const jetPlane = new THREE.Mesh(
+            new THREE.PlaneGeometry(size * 1.5, size * 0.26),
+            new THREE.MeshBasicMaterial({
+              map: jetTex,
               transparent: true,
               opacity: 0.85,
               blending: THREE.AdditiveBlending,
               depthWrite: false,
+              side: THREE.DoubleSide,
             })
           );
-          gGroup.add(jetLine);
+          const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(1, 0, 0), jetDir);
+          jetPlane.quaternion.copy(q);
+          jetPlane.position.copy(jetDir.clone().multiplyScalar(size * 0.75));
+          gGroup.add(jetPlane);
 
-          const jetTipGlow = createGlowSprite('#38bdf8', size * 0.32, 0.65, '#ffffff');
-          jetTipGlow.position.copy(jetDir.clone().multiplyScalar(size * 0.85));
+          const jetTipGlow = createGlowSprite('#38bdf8', size * 0.32, 0.6, '#ffffff');
+          jetTipGlow.position.copy(jetDir.clone().multiplyScalar(size * 0.72));
           gGroup.add(jetTipGlow);
           this.glows.push(jetTipGlow);
           this.glowBaseSizes.push(size * 0.32);
 
           for (let k = 0; k < 95; k++) {
             const t = rand();
-            const pt = jetDir.clone().multiplyScalar(t * size * 1.48);
+            const pt = jetDir.clone().multiplyScalar(t * size * 1.45);
             const spread = 0.02 * size * (0.6 + t * 1.5);
             particleItems.push({
               pos: [
@@ -433,7 +583,6 @@ export class LocalGroupLayer implements SceneLayer {
           }
         }
       } else {
-        // Irregular & dwarf spheroidal galaxies (LMC, SMC, M110, NGC 6822, Sagittarius & Fornax Dwarfs)
         const count = g.type === 'irregular' ? 620 : 420;
         for (let i = 0; i < count; i++) {
           const knot = g.type === 'irregular' && rand() < 0.38;
@@ -460,7 +609,7 @@ export class LocalGroupLayer implements SceneLayer {
       }
     });
 
-    // --- 2. Neighboring Galaxy Groups & Clusters (Virgo, Fornax, Leo I, M81, Cen A, Sculptor, etc.) ---
+    // --- 2. Neighboring Galaxy Groups & Clusters ---
     allClusters
       .filter((c) => c.id !== 'local_group')
       .forEach((cl) => {
@@ -497,7 +646,6 @@ export class LocalGroupLayer implements SceneLayer {
         this.haloGroup.add(points);
       });
 
-    // Subtle Local Group boundary ring (r = 38) for spatial reference
     const lgPts: THREE.Vector3[] = [];
     for (let i = 0; i <= 96; i++) {
       const a = (i / 96) * Math.PI * 2;
@@ -508,7 +656,7 @@ export class LocalGroupLayer implements SceneLayer {
       new THREE.LineBasicMaterial({
         color: '#60a5fa',
         transparent: true,
-        opacity: 0.14,
+        opacity: 0.08,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       })
@@ -518,7 +666,7 @@ export class LocalGroupLayer implements SceneLayer {
 
     this.group.add(this.haloGroup);
 
-    // --- 3. Inter-Galactic Medium (IGM) Plasma Bridges & Tidal Streams ---
+    // --- 3. Flowing Volumetric DataTexture Inter-Galactic Medium (IGM) Plasma Bridges ---
     const byId = new Map(allGalaxies.map((g) => [g.id, new THREE.Vector3(...g.position)]));
     const bridges: Array<[string, string, string, number]> = [
       ['milkyway', 'andromeda', '#818cf8', 0.24],
@@ -549,22 +697,47 @@ export class LocalGroupLayer implements SceneLayer {
       const b = byId.get(idB);
       if (!a || !b) return;
       const mid = a.clone().add(b).multiplyScalar(0.5);
-      mid.x += (rand() - 0.5) * 4.5;
-      mid.y += (rand() - 0.5) * 4.5;
-      mid.z += (rand() - 0.5) * 4.5;
+      const dist = a.distanceTo(b);
+      mid.x += (rand() - 0.5) * Math.max(4, dist * 0.16);
+      mid.y += (rand() - 0.5) * Math.max(4, dist * 0.16);
+      mid.z += (rand() - 0.5) * Math.max(4, dist * 0.16);
       const curve = new THREE.QuadraticBezierCurve3(a, mid, b);
+      this.igmCurves.push(curve);
+
       const pts = curve.getPoints(28);
-      const col = new THREE.Color(hex).multiplyScalar(opacity / 0.25);
+      const col = new THREE.Color(hex).multiplyScalar(opacity / 0.26);
 
       for (let k = 1; k < pts.length; k++) {
         bridgePos.push(pts[k - 1].x, pts[k - 1].y, pts[k - 1].z, pts[k].x, pts[k].y, pts[k].z);
         bridgeCols.push(col.r, col.g, col.b, col.r, col.g, col.b);
       }
 
+      // Volumetric pre-baked DataTexture IGM plasma wisps along the curved bridge
+      const wispCount = dist > 25 ? 4 : 2;
+      for (let w = 0; w < wispCount; w++) {
+        const t = (w + 0.5) / wispCount;
+        const wp = curve.getPoint(t);
+        const sp = new THREE.Sprite(
+          new THREE.SpriteMaterial({
+            map: igmHaloTex,
+            color: new THREE.Color(hex),
+            transparent: true,
+            opacity: opacity * 0.65,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            rotation: rand() * Math.PI,
+          })
+        );
+        sp.position.copy(wp);
+        const wSize = Math.min(18, Math.max(7, dist * 0.28));
+        sp.scale.set(wSize * 1.35, wSize * 0.85, 1);
+        this.igmGroup.add(sp);
+      }
+
       const bridgeColor = new THREE.Color(hex);
       const count =
         (idA === 'milkyway' && idB === 'andromeda') || (idA === 'm81' && idB === 'm82')
-          ? 135
+          ? 145
           : 55;
       for (let k = 0; k < count; k++) {
         const t = rand();
@@ -590,7 +763,7 @@ export class LocalGroupLayer implements SceneLayer {
         new THREE.LineBasicMaterial({
           vertexColors: true,
           transparent: true,
-          opacity: 0.24,
+          opacity: 0.13,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
@@ -610,6 +783,31 @@ export class LocalGroupLayer implements SceneLayer {
       this.starMaterials.push(material);
       this.igmGroup.add(points);
     }
+
+    // Animated IGM plasma stream tracers moving along the intergalactic bridges
+    if (this.igmCurves.length > 0) {
+      const flowCount = this.igmCurves.length * 6;
+      this.igmFlowPhases = new Float32Array(flowCount);
+      this.igmFlowCurves = new Uint16Array(flowCount);
+      const flowData = buildStarData(flowCount, (idx) => {
+        const cIdx = idx % this.igmCurves.length;
+        const phase = rand();
+        this.igmFlowCurves[idx] = cIdx;
+        this.igmFlowPhases[idx] = phase;
+        const p = this.igmCurves[cIdx].getPoint(phase);
+        return {
+          pos: [p.x, p.y, p.z],
+          color: new THREE.Color('#a5f3fc'),
+          size: 0.72 + rand() * 0.42,
+          seed: rand(),
+        };
+      });
+      const flowPts = createStarPoints(flowData, 1.05);
+      this.igmFlowPoints = flowPts.points;
+      this.igmFlowMat = flowPts.material;
+      this.igmGroup.add(flowPts.points);
+    }
+
     this.group.add(this.igmGroup);
   }
 
@@ -629,6 +827,26 @@ export class LocalGroupLayer implements SceneLayer {
       mat.uniforms.uScale.value = scale;
       mat.uniforms.uBrightness.value = brightness;
     }
+    if (this.igmFlowPoints && this.igmFlowMat && this.igmGroup.visible) {
+      const posAttr = this.igmFlowPoints.geometry.attributes.position as THREE.BufferAttribute;
+      const arr = posAttr.array as Float32Array;
+      const tmpPt = new THREE.Vector3();
+      const advance = state.isPlaying ? dt * 0.09 * Math.min(state.rotationSpeed, 4) : 0;
+      for (let i = 0; i < this.igmFlowPhases.length; i++) {
+        let p = this.igmFlowPhases[i] + advance;
+        if (p > 1) p -= 1;
+        this.igmFlowPhases[i] = p;
+        this.igmCurves[this.igmFlowCurves[i]].getPoint(p, tmpPt);
+        const off = i * 3;
+        arr[off] = tmpPt.x;
+        arr[off + 1] = tmpPt.y;
+        arr[off + 2] = tmpPt.z;
+      }
+      posAttr.needsUpdate = true;
+      this.igmFlowMat.uniforms.uTime.value = state.elapsedTime;
+      this.igmFlowMat.uniforms.uScale.value = scale;
+      this.igmFlowMat.uniforms.uBrightness.value = brightness;
+    }
     const pulse = 1 + Math.sin(state.elapsedTime * 0.7) * 0.05;
     this.glows.forEach((g, i) => {
       const base = this.glowBaseSizes[i] || 1;
@@ -641,5 +859,7 @@ export class LocalGroupLayer implements SceneLayer {
     this.glows = [];
     this.glowBaseSizes = [];
     this.starMaterials = [];
+    this.igmFlowPoints = null;
+    this.igmFlowMat = null;
   }
 }

@@ -1,24 +1,18 @@
 /**
  * Scale 0: Complete Observable Universe (~93 billion light-years diameter).
  *
- * Renders the full spherical cosmological volume out to the Planck CMB / particle
- * horizon (~46.5 Gly radius), with our local supercluster complex glowing in the
- * core, surrounded by organic curved multi-segment cubic-spline cosmic filaments,
- * braided secondary strands, Great Wall / LQG elongated ribbons, sculpted void
- * cavities (KBC, Eridanus Supervoid / Cold Spot, Dipole Repeller), BAO / redshift
- * epoch shells, CMB dipole axis markers, and deep-field quasar beacons.
+ * Uses pre-baked DataTextures for the Planck CMB last-scattering sphere,
+ * outer horizon veil, and volumetric cosmic-filament halos (zero expensive
+ * per-pixel fbm3 loops in GLSL) so even CPU/SwiftShader WebGL stays smooth at
+ * 60 FPS while rendering curved cubic-spline filaments, Great Wall / LQG
+ * ribbons, void cavities (KBC, Eridanus Supervoid, Dipole Repeller), BAO /
+ * redshift epoch shells, CMB dipole axis markers, and deep-field beacons.
  */
 import * as THREE from 'three';
 import { AppState, ObservableStructureData, SceneLayer, SuperclusterData } from '../../core/types';
 import { SUPERCLUSTERS, OBSERVABLE_STRUCTURES } from '../../data/cosmicData';
 import { EXTRA_OBSERVABLE_STRUCTURES } from '../../data/observableCatalog';
 import { EXTRA_SUPERCLUSTERS } from '../../data/cosmicWebCatalog';
-import {
-  CMB_VERTEX,
-  CMB_FRAGMENT,
-  HORIZON_SHELL_VERTEX,
-  HORIZON_SHELL_FRAGMENT,
-} from '../../render/shaders';
 import { buildStarData, createStarPoints, createAtmosphere, createGlowSprite } from '../helpers';
 import { mulberry32, gaussianRandom, densityBrightness, densityPointScale } from '../../utils/math';
 import { buildSuperclusterClouds, type SuperclusterGlow } from '../superclusters';
@@ -26,7 +20,260 @@ import { buildSuperclusterClouds, type SuperclusterGlow } from '../superclusters
 const SPHERE_RADIUS = 400;
 const LOCAL_HUB_SCALE = 0.165;
 
-function mergeById<T extends { id: string }>(base: T[], extra: T[]): T[] {
+const FAST_CMB_VERTEX = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vViewNormal;
+varying vec3 vViewPos;
+
+void main() {
+  vUv = uv;
+  vViewNormal = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewPos = -mv.xyz;
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const FAST_CMB_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uMap;
+uniform float uTime;
+uniform float uBrightness;
+uniform float uOpacity;
+varying vec2 vUv;
+varying vec3 vViewNormal;
+varying vec3 vViewPos;
+
+void main() {
+  vec2 uv = vec2(fract(vUv.x + uTime * 0.0012), vUv.y);
+  vec3 col = texture2D(uMap, uv).rgb;
+  float mu = clamp(dot(normalize(vViewNormal), normalize(vViewPos)), 0.0, 1.0);
+  col *= (0.62 + 0.60 * pow(mu, 0.48)) * uBrightness;
+  gl_FragColor = vec4(col, uOpacity);
+}
+`;
+
+const FAST_HORIZON_SHELL_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform sampler2D uMap;
+uniform float uTime;
+uniform float uOpacity;
+uniform float uShellFade;
+varying vec2 vUv;
+varying vec3 vViewNormal;
+varying vec3 vViewPos;
+
+void main() {
+  vec2 uv = vec2(fract(vUv.x + uTime * 0.001), vUv.y);
+  vec3 cmbCol = texture2D(uMap, uv).rgb;
+  float ndotv = clamp(abs(dot(normalize(vViewNormal), normalize(vViewPos))), 0.0, 1.0);
+  float rim = pow(1.0 - ndotv, 2.2);
+  float lum = dot(cmbCol, vec3(0.299, 0.587, 0.114));
+  float centerVeil = 0.08 + 0.14 * smoothstep(0.22, 0.72, lum);
+  float alpha = clamp((centerVeil + rim * 0.60) * uShellFade * uOpacity, 0.0, 0.76);
+  vec3 finalCol = mix(cmbCol * 1.15, vec3(0.35, 0.74, 1.0), rim * 0.55) * (0.78 + rim * 0.82);
+  gl_FragColor = vec4(finalCol, alpha);
+}
+`;
+
+let cachedCmbTex: THREE.DataTexture | null = null;
+let cachedFilamentHaloTex: THREE.DataTexture | null = null;
+
+function smoothstepJS(edge0: number, edge1: number, x: number): number {
+  const t = Math.max(0, Math.min(1, (x - edge0) / (edge1 - edge0)));
+  return t * t * (3 - 2 * t);
+}
+
+function getBakedCmbDataTexture(coldSpotDir?: THREE.Vector3): THREE.DataTexture {
+  if (cachedCmbTex) return cachedCmbTex;
+
+  const w = 512;
+  const h = 256;
+  const gridN = 32;
+  const mask = gridN - 1;
+  const rand = mulberry32(202004);
+  const lattice = new Float32Array(gridN * gridN * gridN);
+  for (let i = 0; i < lattice.length; i++) lattice[i] = rand();
+
+  const at = (ix: number, iy: number, iz: number) =>
+    lattice[(((iz & mask) * gridN + (iy & mask)) * gridN) + (ix & mask)];
+
+  const noise3 = (x: number, y: number, z: number): number => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const iz = Math.floor(z);
+    const fx = x - ix;
+    const fy = y - iy;
+    const fz = z - iz;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const sz = fz * fz * (3 - 2 * fz);
+    const c000 = at(ix, iy, iz);
+    const c100 = at(ix + 1, iy, iz);
+    const c010 = at(ix, iy + 1, iz);
+    const c110 = at(ix + 1, iy + 1, iz);
+    const c001 = at(ix, iy, iz + 1);
+    const c101 = at(ix + 1, iy, iz + 1);
+    const c011 = at(ix, iy + 1, iz + 1);
+    const c111 = at(ix + 1, iy + 1, iz + 1);
+    const x00 = c000 + (c100 - c000) * sx;
+    const x10 = c010 + (c110 - c010) * sx;
+    const x01 = c001 + (c101 - c001) * sx;
+    const x11 = c011 + (c111 - c011) * sx;
+    const y0 = x00 + (x10 - x00) * sy;
+    const y1 = x01 + (x11 - x01) * sy;
+    return y0 + (y1 - y0) * sz;
+  };
+
+  const fbm3Fast = (x: number, y: number, z: number, octaves: number): number => {
+    let val = 0;
+    let amp = 0.5;
+    let freq = 1;
+    let norm = 0;
+    for (let o = 0; o < octaves; o++) {
+      val += amp * noise3(x * freq, y * freq, z * freq);
+      norm += amp;
+      amp *= 0.5;
+      freq *= 2.04;
+    }
+    return val / norm;
+  };
+
+  const data = new Uint8Array(w * h * 4);
+  const cColdDeep = [3, 9, 34];
+  const cCool = [11, 36, 92];
+  const cNeutral = [29, 64, 102];
+  const cWarm = [176, 62, 16];
+  const cHot = [245, 148, 48];
+  const mix = (a: number[], b: number[], t: number, out: number[]) => {
+    out[0] = a[0] + (b[0] - a[0]) * t;
+    out[1] = a[1] + (b[1] - a[1]) * t;
+    out[2] = a[2] + (b[2] - a[2]) * t;
+  };
+  const col = [0, 0, 0];
+
+  for (let y = 0; y < h; y++) {
+    const v = (y + 0.5) / h;
+    const phi = v * Math.PI;
+    const sinP = Math.sin(phi);
+    const ny = Math.cos(phi);
+
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w;
+      const theta = u * Math.PI * 2;
+      const nx = sinP * Math.cos(theta);
+      const nz = sinP * Math.sin(theta);
+
+      const broad = fbm3Fast(nx * 2.4 + 3.1, ny * 2.4 + 1.7, nz * 2.4 + 5.2, 4);
+      const acoustic = fbm3Fast(
+        nx * 6.2 + broad * 1.4,
+        ny * 6.2 - broad * 1.1,
+        nz * 6.2 + 2.3,
+        4
+      );
+      const filRaw = fbm3Fast(nx * 11.5 + acoustic * 1.6, ny * 11.5, nz * 11.5 - acoustic, 3);
+      const filament = Math.pow(1 - Math.abs(filRaw * 2 - 1), 3);
+      const fine = noise3(nx * 20, ny * 20, nz * 20);
+
+      let tempBias = 0;
+      if (coldSpotDir) {
+        const dotCold = nx * coldSpotDir.x + ny * coldSpotDir.y + nz * coldSpotDir.z;
+        if (dotCold > 0.78) {
+          tempBias = -0.34 * smoothstepJS(0.78, 0.98, dotCold);
+        }
+      }
+
+      const bMod = Math.max(0, Math.min(1, broad + tempBias));
+      const aMod = Math.max(0, Math.min(1, acoustic + tempBias * 0.8));
+
+      mix(cColdDeep, cCool, smoothstepJS(0.24, 0.56, bMod), col);
+      const nt = smoothstepJS(0.45, 0.72, aMod) * 0.7;
+      mix(col, cNeutral, nt, col);
+      const wt = smoothstepJS(0.56, 0.86, aMod * 0.65 + filRaw * 0.35);
+      mix(col, cWarm, wt, col);
+
+      const hotGain = filament * (0.26 + 0.34 * smoothstepJS(0.45, 0.85, bMod));
+      const fineGain = 0.8 + 0.34 * fine;
+
+      const idx = (y * w + x) * 4;
+      data[idx] = Math.min(255, Math.max(0, Math.round((col[0] + cHot[0] * hotGain) * fineGain)));
+      data[idx + 1] = Math.min(255, Math.max(0, Math.round((col[1] + cHot[1] * hotGain) * fineGain)));
+      data[idx + 2] = Math.min(255, Math.max(0, Math.round((col[2] + cHot[2] * hotGain) * fineGain)));
+      data[idx + 3] = 255;
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  cachedCmbTex = tex;
+  return tex;
+}
+
+export function getBakedFilamentHaloTexture(): THREE.DataTexture {
+  if (cachedFilamentHaloTex) return cachedFilamentHaloTex;
+
+  const size = 128;
+  const grid = 16;
+  const mask = grid - 1;
+  const rand = mulberry32(918273);
+  const lat = new Float32Array(grid * grid);
+  for (let i = 0; i < lat.length; i++) lat[i] = rand();
+  const at = (x: number, y: number) => lat[(y & mask) * grid + (x & mask)];
+  const n2 = (x: number, y: number) => {
+    const ix = Math.floor(x);
+    const iy = Math.floor(y);
+    const fx = x - ix;
+    const fy = y - iy;
+    const sx = fx * fx * (3 - 2 * fx);
+    const sy = fy * fy * (3 - 2 * fy);
+    const a = at(ix, iy);
+    const b = at(ix + 1, iy);
+    const c = at(ix, iy + 1);
+    const d = at(ix + 1, iy + 1);
+    return a + (b - a) * sx + (c - a) * sy + (a - b - c + d) * sx * sy;
+  };
+
+  const data = new Uint8Array(size * size * 4);
+  for (let y = 0; y < size; y++) {
+    const ny = (y / (size - 1)) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const nx = (x / (size - 1)) * 2 - 1;
+      const r = Math.hypot(nx * 0.92, ny * 1.12);
+      const radial = Math.pow(Math.max(0, 1 - r), 2.15);
+      const wispy =
+        0.55 * n2(x * 0.08 + 2.1, y * 0.08 + 4.3) +
+        0.3 * n2(x * 0.18 + 7.2, y * 0.18) +
+        0.15 * n2(x * 0.36, y * 0.36 + 1.5);
+      const core = Math.pow(Math.max(0, 1 - r * 1.65), 3.0);
+      const a = Math.min(1, radial * (0.48 + 0.65 * wispy) + core * 0.45);
+      const idx = (y * size + x) * 4;
+      const lum = Math.round(255 * Math.min(1, 0.72 + core * 0.28));
+      data[idx] = lum;
+      data[idx + 1] = lum;
+      data[idx + 2] = 255;
+      data[idx + 3] = Math.round(a * 255);
+    }
+  }
+
+  const tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = THREE.ClampToEdgeWrapping;
+  tex.wrapT = THREE.ClampToEdgeWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  tex.generateMipmaps = false;
+  tex.needsUpdate = true;
+  cachedFilamentHaloTex = tex;
+  return tex;
+}
+
+export function mergeById<T extends { id: string }>(base: T[], extra: T[]): T[] {
   const seen = new Set<string>();
   const out: T[] = [];
   for (const item of [...base, ...extra]) {
@@ -56,8 +303,7 @@ function createCircleRing(radius: number, color: string, opacity: number, segmen
   return loop;
 }
 
-/** Build an orthonormal pair (u, v) perpendicular to segment dir. */
-function orthogonalBasis(dir: THREE.Vector3): { u: THREE.Vector3; v: THREE.Vector3 } {
+export function orthogonalBasis(dir: THREE.Vector3): { u: THREE.Vector3; v: THREE.Vector3 } {
   const ref = Math.abs(dir.y) < 0.85 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
   const u = new THREE.Vector3().crossVectors(dir, ref).normalize();
   const v = new THREE.Vector3().crossVectors(dir, u).normalize();
@@ -97,12 +343,20 @@ export class ObservableUniverseLayer implements SceneLayer {
       EXTRA_SUPERCLUSTERS
     );
 
-    // --- 1. Inner CMB last-scattering backdrop sphere (z ≈ 1090) ---
-    const cmbGeo = new THREE.SphereGeometry(SPHERE_RADIUS - 2, 96, 96);
+    const coldSpotStruct = allStructures.find((s) => s.id === 'cold_spot_supervoid');
+    const coldSpotDir = coldSpotStruct
+      ? new THREE.Vector3(...coldSpotStruct.position).normalize()
+      : undefined;
+    const cmbMap = getBakedCmbDataTexture(coldSpotDir);
+    const filamentHaloTex = getBakedFilamentHaloTexture();
+
+    // --- 1. Inner CMB last-scattering backdrop sphere (pre-baked DataTexture, zero GLSL noise loops) ---
+    const cmbGeo = new THREE.SphereGeometry(SPHERE_RADIUS - 2, 72, 56);
     this.cmbMaterial = new THREE.ShaderMaterial({
-      vertexShader: CMB_VERTEX,
-      fragmentShader: CMB_FRAGMENT,
+      vertexShader: FAST_CMB_VERTEX,
+      fragmentShader: FAST_CMB_FRAGMENT,
       uniforms: {
+        uMap: { value: cmbMap },
         uTime: { value: 0 },
         uBrightness: { value: 0.62 },
         uOpacity: { value: 1 },
@@ -117,11 +371,12 @@ export class ObservableUniverseLayer implements SceneLayer {
     this.group.add(this.cmbMesh);
 
     // --- 2. Outer translucent spherical CMB/horizon envelope ---
-    const shellGeo = new THREE.SphereGeometry(SPHERE_RADIUS + 2, 72, 72);
+    const shellGeo = new THREE.SphereGeometry(SPHERE_RADIUS + 2, 64, 48);
     this.horizonShellMaterial = new THREE.ShaderMaterial({
-      vertexShader: HORIZON_SHELL_VERTEX,
-      fragmentShader: HORIZON_SHELL_FRAGMENT,
+      vertexShader: FAST_CMB_VERTEX,
+      fragmentShader: FAST_HORIZON_SHELL_FRAGMENT,
       uniforms: {
+        uMap: { value: cmbMap },
         uTime: { value: 0 },
         uOpacity: { value: 1 },
         uShellFade: { value: 1 },
@@ -170,7 +425,6 @@ export class ObservableUniverseLayer implements SceneLayer {
       shellZ6
     );
 
-    // Subtle CMB Kinematic Dipole Axis passing through the cosmos
     const dipoleStruct = allStructures.find((s) => s.id === 'cmb_dipole_axis');
     if (dipoleStruct) {
       const warmPole = new THREE.Vector3(...dipoleStruct.position);
@@ -215,10 +469,9 @@ export class ObservableUniverseLayer implements SceneLayer {
     this.superclusterGlows = localClusters.glows;
     this.group.add(this.localComplexGroup);
 
-    // --- 5. Full-Volume Organic 3D Cosmic Web (46.5 Gly radius / 93 Gly diameter) ---
+    // --- 5. Full-Volume Organic 3D Cosmic Web with Volumetric DataTexture Filament Halos ---
     const rand = mulberry32(90210);
 
-    // Named + procedural void cavities so filaments wrap naturally around cosmic bubbles
     interface VoidCavity {
       center: THREE.Vector3;
       radius: number;
@@ -239,7 +492,6 @@ export class ObservableUniverseLayer implements SceneLayer {
     if (coldSpotVoid) {
       voids.push({ center: new THREE.Vector3(...coldSpotVoid.position), radius: 46, named: true, color: '#60a5fa' });
     }
-    // 7 deep-volume procedural void bubbles
     for (let v = 0; v < 7; v++) {
       const r = 135 + ((v + 0.5) / 7) * 195;
       const th = v * 2.39996 + 0.8;
@@ -276,7 +528,22 @@ export class ObservableUniverseLayer implements SceneLayer {
     const webNodes: WebNode[] = [];
     const galaxyParticles: Array<{ pos: THREE.Vector3; color: THREE.Color; size: number }> = [];
 
-    // Shared invisible material for structure click spheres
+    const addVolumetricHalo = (pos: THREE.Vector3, color: THREE.Color, size: number, opacity: number) => {
+      const mat = new THREE.SpriteMaterial({
+        map: filamentHaloTex,
+        color: color.clone(),
+        transparent: true,
+        opacity,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        rotation: rand() * Math.PI,
+      });
+      const sp = new THREE.Sprite(mat);
+      sp.position.copy(pos);
+      sp.scale.set(size * 1.35, size * 0.88, 1);
+      this.webGroup.add(sp);
+    };
+
     const pickMat = new THREE.MeshBasicMaterial({
       transparent: true,
       opacity: 0,
@@ -323,9 +590,8 @@ export class ObservableUniverseLayer implements SceneLayer {
         const u1 = s / segs;
         const curr = curve.getPoint(u1);
 
-        // Brighter near cluster ends, softer wispy saddle in the middle
-        const k0 = (0.58 + 0.42 * Math.cos(u0 * Math.PI * 2) * 0.5 + 0.21) * brightScale;
-        const k1 = (0.58 + 0.42 * Math.cos(u1 * Math.PI * 2) * 0.5 + 0.21) * brightScale;
+        const k0 = (0.58 + 0.42 * (Math.cos(u0 * Math.PI * 2) * 0.5 + 0.5)) * brightScale;
+        const k1 = (0.58 + 0.42 * (Math.cos(u1 * Math.PI * 2) * 0.5 + 0.5)) * brightScale;
 
         tmpC.copy(cA).lerp(cB, u0).multiplyScalar(k0);
         const r0 = tmpC.r, g0 = tmpC.g, b0 = tmpC.b;
@@ -339,7 +605,6 @@ export class ObservableUniverseLayer implements SceneLayer {
       return curve;
     };
 
-    // Process all clickable Observable Structures
     allStructures.forEach((obs) => {
       const pos = new THREE.Vector3(...obs.position);
       const isHorizon = obs.kind === 'horizon';
@@ -377,7 +642,6 @@ export class ObservableUniverseLayer implements SceneLayer {
         this.structureGlows.push({ sprite, baseSize: glowSize });
       }
 
-      // Elongated curved ribbons for Great Walls & Large Quasar Groups
       if (isWallOrLqg && pos.lengthSq() > 4) {
         const obsCol = new THREE.Color(obs.color);
         const { u, v } = orthogonalBasis(pos.clone().normalize());
@@ -387,7 +651,7 @@ export class ObservableUniverseLayer implements SceneLayer {
         const knotCount = obs.kind === 'lqg' ? 8 : 7;
         const ribbonPts: THREE.Vector3[] = [];
         for (let k = 0; k < knotCount; k++) {
-          const s = (k / (knotCount - 1)) * 2 - 1; // -1..1
+          const s = (k / (knotCount - 1)) * 2 - 1;
           const knot = pos
             .clone()
             .addScaledVector(tangent, s * ribbonHalfLen)
@@ -396,8 +660,8 @@ export class ObservableUniverseLayer implements SceneLayer {
             knot.normalize().multiplyScalar(SPHERE_RADIUS - 10);
           }
           ribbonPts.push(knot);
+          addVolumetricHalo(knot, obsCol, 22, 0.16);
 
-          // Scatter glowing galaxies / quasars around each wall knot
           const perKnot = obs.kind === 'lqg' ? 28 : 42;
           for (let g = 0; g < perKnot; g++) {
             const p = new THREE.Vector3(
@@ -424,12 +688,11 @@ export class ObservableUniverseLayer implements SceneLayer {
             0.12,
             primaryLinePositions,
             primaryLineColors,
-            1.15
+            1.1
           );
         }
       }
 
-      // Crisp cross-flare quasar / deep-field beacons for LQGs & Cosmic Dawn / High-z epochs
       if ((obs.kind === 'lqg' || (isHorizon && obs.id !== 'cmb_horizon' && obs.id !== 'cmb_dipole_axis')) && pos.lengthSq() > 4) {
         const flareRadius = obs.kind === 'horizon' ? 14 : 11;
         const flareColor = new THREE.Color(obs.color).lerp(new THREE.Color('#ffffff'), 0.45);
@@ -455,7 +718,6 @@ export class ObservableUniverseLayer implements SceneLayer {
       }
     });
 
-    // Subtle geodesic wireframes + cold mist inside named cosmic void cavities
     voids.forEach((vd) => {
       if (!vd.named) return;
       const cage = new THREE.Mesh(
@@ -464,7 +726,7 @@ export class ObservableUniverseLayer implements SceneLayer {
           color: vd.color,
           wireframe: true,
           transparent: true,
-          opacity: 0.065,
+          opacity: 0.06,
           depthWrite: false,
         })
       );
@@ -472,7 +734,6 @@ export class ObservableUniverseLayer implements SceneLayer {
       this.webGroup.add(cage);
     });
 
-    // Generate 245 isotropic 3D cosmic web nodes filling the 93 Gly sphere
     const totalWebNodes = 245;
     const goldenAngle = Math.PI * (3 - Math.sqrt(5));
     for (let i = 0; i < totalWebNodes; i++) {
@@ -503,8 +764,8 @@ export class ObservableUniverseLayer implements SceneLayer {
       webNodes.push({ pos, color: col, major: false });
     }
 
-    // Connect nearest neighbors with smooth 14-segment cubic curves + braided wisps
     const edgeSet = new Set<string>();
+    let haloCounter = 0;
     webNodes.forEach((nodeA, i) => {
       const kNearest = nodeA.major ? 5 : 4;
       const maxEdgeDist = nodeA.pos.length() > 260 ? 142 : 112;
@@ -520,6 +781,7 @@ export class ObservableUniverseLayer implements SceneLayer {
         edgeSet.add(key);
 
         const nodeB = webNodes[j];
+        const isMajor = nodeA.major || nodeB.major;
         const curve = addCurvedStrand(
           nodeA.pos,
           nodeB.pos,
@@ -529,11 +791,18 @@ export class ObservableUniverseLayer implements SceneLayer {
           0.18,
           primaryLinePositions,
           primaryLineColors,
-          nodeA.major || nodeB.major ? 1.05 : 0.85
+          isMajor ? 1.0 : 0.8
         );
 
-        // Secondary braided wispy strands so filaments look organic rather than geometric
-        const strandLoops = nodeA.major || nodeB.major ? 2 : 1;
+        // Volumetric DataTexture filament halo puffs along curved filaments (softens thin line edges)
+        if (isMajor || haloCounter % 3 === 0) {
+          const midPt = curve.getPoint(0.5);
+          const midCol = nodeA.color.clone().lerp(nodeB.color, 0.5);
+          addVolumetricHalo(midPt, midCol, isMajor ? 28 : 20, isMajor ? 0.16 : 0.11);
+        }
+        haloCounter++;
+
+        const strandLoops = isMajor ? 2 : 1;
         for (let b = 0; b < strandLoops; b++) {
           addCurvedStrand(
             nodeA.pos,
@@ -544,12 +813,11 @@ export class ObservableUniverseLayer implements SceneLayer {
             0.27,
             wispyLinePositions,
             wispyLineColors,
-            0.58
+            0.54
           );
         }
 
-        // Galaxies strung smoothly along the curved filament spine
-        const pCount = nodeA.major || nodeB.major ? 32 : 18;
+        const pCount = isMajor ? 34 : 18;
         for (let k = 0; k < pCount; k++) {
           const t = rand();
           const p = curve.getPoint(t);
@@ -564,7 +832,10 @@ export class ObservableUniverseLayer implements SceneLayer {
         }
       });
 
-      // Cluster knots around each web intersection
+      if (nodeA.major || i % 2 === 0) {
+        addVolumetricHalo(nodeA.pos, nodeA.color, nodeA.major ? 30 : 18, nodeA.major ? 0.18 : 0.11);
+      }
+
       const nodeGalCount = nodeA.major ? 120 : 28;
       const spread = nodeA.major ? 9.5 : 4.8;
       for (let k = 0; k < nodeGalCount; k++) {
@@ -579,7 +850,6 @@ export class ObservableUniverseLayer implements SceneLayer {
       }
     });
 
-    // Outer High-z Reionization / Deep Field galaxies up to the sphere rim (respecting voids)
     for (let i = 0; i < 4800; i++) {
       const dir = new THREE.Vector3(rand() * 2 - 1, rand() * 2 - 1, rand() * 2 - 1);
       if (dir.lengthSq() < 1e-4) dir.set(0, 1, 0);
@@ -611,7 +881,7 @@ export class ObservableUniverseLayer implements SceneLayer {
       const webMat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
-        opacity: 0.32,
+        opacity: 0.21,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });
@@ -627,7 +897,7 @@ export class ObservableUniverseLayer implements SceneLayer {
       const wispMat = new THREE.LineBasicMaterial({
         vertexColors: true,
         transparent: true,
-        opacity: 0.16,
+        opacity: 0.11,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
       });

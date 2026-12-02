@@ -10,29 +10,215 @@
 import * as THREE from 'three';
 import { AppState, GalaxyLandmark, SceneLayer } from '../../core/types';
 import { GALAXY_LANDMARKS_BY_ID } from '../../data/galaxyDetailsCatalog';
-import { DISK_VERTEX, DISK_FRAGMENT, BH_LENS_VERTEX, BH_LENS_FRAGMENT, NOISE_GLSL } from '../../render/shaders';
+import { DISK_VERTEX, DISK_FRAGMENT, BH_LENS_VERTEX, BH_LENS_FRAGMENT } from '../../render/shaders';
 import { TextureFactory } from '../../render/TextureFactory';
 import {
   buildStarData,
   createStarPoints,
   createGlowSprite,
-  createNebula,
   createOrbitLine,
   disposeObject,
 } from '../helpers';
-import { mulberry32, gaussianRandom, densityBrightness, densityPointScale } from '../../utils/math';
+import {
+  mulberry32,
+  gaussianRandom,
+  densityBrightness,
+  densityPointScale,
+  createFbm2D,
+  clamp,
+  smoothstep,
+} from '../../utils/math';
 
 export const SOLAR_GALACTIC_POS = new THREE.Vector3(15.5, 0.25, 20.8);
 export const M32_REL_POS = new THREE.Vector3(22, 8.5, -16);
 export const M110_REL_POS = new THREE.Vector3(-28, -11, 19);
 
+const dataTexCache = new Map<string, THREE.DataTexture>();
+
+function hexRgbTuple(hex: string): [number, number, number] {
+  const c = new THREE.Color(hex);
+  return [Math.round(c.r * 255), Math.round(c.g * 255), Math.round(c.b * 255)];
+}
+
+/** Pre-baked 128x128 RGBA8 noise DataTexture for wispy Fermi Bubbles (avoids per-pixel fbm3). */
+function getFermiNoiseDataTexture(): THREE.DataTexture {
+  const key = 'fermi_noise_128';
+  const hit = dataTexCache.get(key);
+  if (hit) return hit;
+
+  const size = 128;
+  const buf = new Uint8Array(size * size * 4);
+  const fbm = createFbm2D(4411, 4, 2.05, 0.52);
+  for (let y = 0; y < size; y++) {
+    for (let x = 0; x < size; x++) {
+      const idx = (y * size + x) * 4;
+      const n = fbm((x / size) * 4.5, (y / size) * 4.5);
+      const val = Math.round(clamp(n, 0, 1) * 255);
+      buf[idx] = val;
+      buf[idx + 1] = val;
+      buf[idx + 2] = val;
+      buf[idx + 3] = 255;
+    }
+  }
+  const tex = new THREE.DataTexture(buf, size, size, THREE.RGBAFormat);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  dataTexCache.set(key, tex);
+  return tex;
+}
+
+/** Pre-baked 256x256 RGBA8 DataTexture for volumetric H-II / supernova nebulae. */
+function getPrebakedNebulaDataTexture(
+  key: string,
+  colorA: string,
+  colorB: string,
+  colorC: string,
+  seed: number
+): THREE.DataTexture {
+  const cacheKey = `neb_${key}_${seed.toFixed(1)}`;
+  const hit = dataTexCache.get(cacheKey);
+  if (hit) return hit;
+
+  const size = 256;
+  const buf = new Uint8Array(size * size * 4);
+  const fbmA = createFbm2D(Math.round(seed * 97 + 31), 5, 2.1, 0.52);
+  const fbmB = createFbm2D(Math.round(seed * 173 + 89), 4, 2.2, 0.5);
+  const cA = hexRgbTuple(colorA);
+  const cB = hexRgbTuple(colorB);
+  const cC = hexRgbTuple(colorC);
+
+  for (let y = 0; y < size; y++) {
+    const py = (y / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const px = (x / size) * 2 - 1;
+      const r = Math.hypot(px, py);
+      const idx = (y * size + x) * 4;
+      if (r >= 1.0) {
+        buf[idx] = buf[idx + 1] = buf[idx + 2] = buf[idx + 3] = 0;
+        continue;
+      }
+      const u = x / size;
+      const v = y / size;
+      const warp = fbmB(u * 3.4, v * 3.4);
+      const n = fbmA(u * 4.4 + warp * 1.15, v * 4.4 + warp * 0.95);
+      const radial = smoothstep(1.0, 0.16, r);
+      const density = smoothstep(0.3, 0.86, n) * radial;
+      const t1 = smoothstep(0.28, 0.72, n);
+      const t2 = smoothstep(0.62, 0.95, n);
+      const cr = (cA[0] * (1 - t1) + cB[0] * t1) * (1 - t2) + cC[0] * t2;
+      const cg = (cA[1] * (1 - t1) + cB[1] * t1) * (1 - t2) + cC[1] * t2;
+      const cb = (cA[2] * (1 - t1) + cB[2] * t1) * (1 - t2) + cC[2] * t2;
+
+      buf[idx] = Math.round(clamp(cr, 0, 255));
+      buf[idx + 1] = Math.round(clamp(cg, 0, 255));
+      buf[idx + 2] = Math.round(clamp(cb, 0, 255));
+      buf[idx + 3] = Math.round(clamp(density, 0, 1) * 255);
+    }
+  }
+  const tex = new THREE.DataTexture(buf, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  dataTexCache.set(cacheKey, tex);
+  return tex;
+}
+
+/** Pre-baked 512x512 RGBA8 DataTexture for volumetric spiral dust lanes & H-II glow. */
+function getPrebakedVolumetricDustAndH2Texture(
+  galaxyId: string,
+  arms: Array<{ offset: number; major: boolean }>,
+  barAngle: number,
+  armRgb: [number, number, number]
+): THREE.DataTexture {
+  const key = `gal_dust_h2_${galaxyId}`;
+  const hit = dataTexCache.get(key);
+  if (hit) return hit;
+
+  const size = 512;
+  const buf = new Uint8Array(size * size * 4);
+  const fbm = createFbm2D(7123 + galaxyId.length * 41, 4, 2.05, 0.5);
+  const isM31 = galaxyId === 'andromeda';
+  const windingRate = isM31 ? 0.32 : galaxyId === 'whirlpool' ? 0.28 : 0.24;
+
+  for (let y = 0; y < size; y++) {
+    const dy = (y / size) * 2 - 1;
+    for (let x = 0; x < size; x++) {
+      const dx = (x / size) * 2 - 1;
+      const rNorm = Math.hypot(dx, dy);
+      const idx = (y * size + x) * 4;
+      if (rNorm >= 0.98) {
+        buf[idx] = buf[idx + 1] = buf[idx + 2] = buf[idx + 3] = 0;
+        continue;
+      }
+
+      const rScene = rNorm * 54;
+      const theta = Math.atan2(dy, dx);
+      const noise = fbm((x / size) * 7.5, (y / size) * 7.5);
+
+      // Compute proximity to nearest logarithmic spiral arm
+      let bestArm = 0;
+      let dustCarve = 0;
+      for (let aIdx = 0; aIdx < arms.length; aIdx++) {
+        const armAng = arms[aIdx].offset + windingRate * Math.pow(Math.max(4, rScene), 0.76);
+        let diff = ((theta - armAng) % (Math.PI * 2) + Math.PI * 3) % (Math.PI * 2) - Math.PI;
+        const width = arms[aIdx].major ? 0.36 : 0.45;
+        const glow = Math.exp(-(diff * diff) / (width * width)) * (arms[aIdx].major ? 1.0 : 0.62);
+        bestArm = Math.max(bestArm, glow);
+
+        // Trailing inner-arm dust lane offset
+        const dustDiff = diff + 0.14;
+        dustCarve = Math.max(dustCarve, Math.exp(-(dustDiff * dustDiff) / 0.018));
+      }
+
+      const bulge = Math.exp(-(rNorm * rNorm) / 0.032);
+      const barDist = Math.abs(dx * Math.sin(barAngle) - dy * Math.cos(barAngle));
+      const barAlong = Math.abs(dx * Math.cos(barAngle) + dy * Math.sin(barAngle));
+      const bar =
+        galaxyId === 'milkyway'
+          ? Math.exp(-(barDist * barDist) / 0.004) * smoothstep(0.28, 0.05, barAlong) * 0.45
+          : 0;
+
+      const h2Knot = smoothstep(0.62, 0.88, noise) * bestArm * smoothstep(0.14, 0.4, rNorm);
+      const radFade = smoothstep(0.98, 0.55, rNorm);
+      const armLight = (bestArm * (0.45 + 0.65 * noise) * (1 - dustCarve * 0.65) + bulge * 0.8 + bar) * radFade;
+
+      const cr = 254 * (bulge + bar * 0.8) + armRgb[0] * bestArm * 0.75 + 244 * h2Knot * 0.85;
+      const cg = 220 * (bulge + bar * 0.7) + armRgb[1] * bestArm * 0.75 + 114 * h2Knot * 0.6;
+      const cb = 175 * (bulge + bar * 0.5) + armRgb[2] * bestArm * 0.85 + 182 * h2Knot * 0.85;
+      const alpha = clamp(armLight * 0.46 + h2Knot * 0.35, 0, 0.75);
+
+      buf[idx] = Math.round(clamp(cr, 0, 255));
+      buf[idx + 1] = Math.round(clamp(cg, 0, 255));
+      buf[idx + 2] = Math.round(clamp(cb, 0, 255));
+      buf[idx + 3] = Math.round(alpha * 255);
+    }
+  }
+
+  const tex = new THREE.DataTexture(buf, size, size, THREE.RGBAFormat);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearMipmapLinearFilter;
+  tex.generateMipmaps = true;
+  tex.needsUpdate = true;
+  dataTexCache.set(key, tex);
+  return tex;
+}
+
 const FERMI_BUBBLE_VERTEX = /* glsl */ `
 varying vec3 vNormal;
 varying vec3 vViewDir;
 varying vec3 vLocalPos;
+varying vec2 vUv;
 
 void main() {
   vLocalPos = position;
+  vUv = uv;
   vNormal = normalize(normalMatrix * normal);
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vViewDir = normalize(-mv.xyz);
@@ -46,22 +232,61 @@ uniform float uTime;
 uniform float uOpacity;
 uniform vec3 uColorInner;
 uniform vec3 uColorRim;
+uniform sampler2D uNoiseMap;
 varying vec3 vNormal;
 varying vec3 vViewDir;
 varying vec3 vLocalPos;
-
-${NOISE_GLSL}
+varying vec2 vUv;
 
 void main() {
   vec3 N = normalize(vNormal);
   vec3 V = normalize(vViewDir);
-  float rim = pow(clamp(1.0 - abs(dot(N, V)), 0.0, 1.0), 1.65);
-  float n = fbm3(vLocalPos * 0.35 + vec3(0.0, uTime * 0.03, 0.0));
-  float wisp = smoothstep(0.28, 0.82, n);
-  float baseFade = smoothstep(-0.95, -0.35, vLocalPos.y);
-  vec3 col = mix(uColorInner, uColorRim, rim * 0.8 + wisp * 0.2);
-  float alpha = (0.065 + rim * 0.28) * (0.65 + 0.5 * wisp) * baseFade * uOpacity;
-  gl_FragColor = vec4(col * (0.9 + rim * 0.8), clamp(alpha, 0.0, 0.45));
+  float ndv = abs(dot(N, V));
+  float rim = pow(clamp(1.0 - ndv, 0.0, 1.0), 2.1);
+
+  float n1 = texture2D(uNoiseMap, vUv * vec2(2.2, 1.6) + vec2(0.0, uTime * 0.008)).r;
+  float n2 = texture2D(uNoiseMap, vUv * vec2(4.0, 3.0) - vec2(uTime * 0.005, 0.0)).r;
+  float wisp = smoothstep(0.28, 0.85, n1 * 0.65 + n2 * 0.35);
+
+  // Softly fade both near the galactic equator (Sgr A* / Bar) and outer polar cap
+  float baseFade = smoothstep(-0.90, -0.05, vLocalPos.y);
+  float topFade = smoothstep(0.98, 0.35, vLocalPos.y);
+  vec3 col = mix(uColorInner, uColorRim, rim * 0.72 + wisp * 0.28);
+  float alpha = (0.012 + rim * 0.088) * (0.55 + 0.55 * wisp) * baseFade * topFade * uOpacity;
+  gl_FragColor = vec4(col * (0.65 + rim * 0.55), clamp(alpha, 0.0, 0.16));
+}
+`;
+
+const JET_BEAM_VERTEX = /* glsl */ `
+varying vec2 vUv;
+varying vec3 vViewNormal;
+varying vec3 vViewDir;
+
+void main() {
+  vUv = uv;
+  vViewNormal = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vViewDir = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}
+`;
+
+const JET_BEAM_FRAGMENT = /* glsl */ `
+precision highp float;
+uniform vec3 uColor;
+uniform float uBaseOpacity;
+uniform float uOpacity;
+varying vec2 vUv;
+varying vec3 vViewNormal;
+varying vec3 vViewDir;
+
+void main() {
+  // Smooth taper to 0 at the outer jet tip (vUv.y = 1.0) so no flat disc cap ever shows
+  float baseIn = smoothstep(0.0, 0.07, vUv.y);
+  float tipFade = pow(smoothstep(1.0, 0.08, vUv.y), 1.65);
+  float edgeFade = pow(clamp(abs(dot(normalize(vViewNormal), normalize(vViewDir))), 0.0, 1.0), 1.35);
+  float alpha = baseIn * tipFade * edgeFade * uBaseOpacity * uOpacity;
+  gl_FragColor = vec4(uColor * (0.9 + 0.6 * (1.0 - vUv.y)), alpha);
 }
 `;
 
@@ -345,19 +570,20 @@ export class GalaxyLayer implements SceneLayer {
     this.group.add(points);
 
     if (!isIrregular && !isElliptical && !isCenA && !isSombrero) {
-      // 1b. Photographic integrated-light disk with carved dust lanes
-      const diskTex = GalaxyLayer.makeDiskTexture(
-        arms,
-        barAngle,
-        isM31 ? '192,132,252' : isM33 ? '56,189,248' : '147,197,253'
-      );
+      // 1b. Pre-baked high-res DataTexture volumetric dust lane & H-II spiral glow
+      const armRgb: [number, number, number] = isM31
+        ? [192, 132, 252]
+        : isM33
+        ? [56, 189, 248]
+        : [147, 197, 253];
+      const prebakedDiskTex = getPrebakedVolumetricDustAndH2Texture(galaxyId, arms, barAngle, armRgb);
       const diskSpan = diskExtent * 2.18;
       const diskMesh = new THREE.Mesh(
         new THREE.PlaneGeometry(diskSpan, diskSpan),
         new THREE.MeshBasicMaterial({
-          map: diskTex,
+          map: prebakedDiskTex,
           transparent: true,
-          opacity: isM31 ? 0.52 : 0.48,
+          opacity: isM31 ? 0.72 : 0.68,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
         })
@@ -779,26 +1005,29 @@ export class GalaxyLayer implements SceneLayer {
           size = 8.4;
         }
 
-        // Crossed 3D volumetric shader planes so the nebula has depth from every viewing angle
+        // Crossed 3D volumetric planes backed by pre-baked RGBA DataTextures (zero per-pixel fbm3 overhead)
+        const nebTex = getPrebakedNebulaDataTexture(lm.id, colA, colB, colC, idx * 3.1 + rand() * 0.2);
         const angles: Array<[number, number, number]> = [
           [-Math.PI / 2, 0, idx * 0.7],
           [-Math.PI / 2 + 0.55, 0.4, idx * 1.1],
           [0.35, idx * 0.9, 0.25],
         ];
         angles.forEach(([rx, ry, rz], layerIdx) => {
-          const neb = createNebula(
-            colA,
-            colB,
-            colC,
-            size * (1 - layerIdx * 0.14),
-            0.55 - layerIdx * 0.08,
-            idx * 3.1 + layerIdx * 1.7 + rand() * 0.5,
-            2.6
+          const s = size * (1 - layerIdx * 0.14);
+          const nebMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(s, s),
+            new THREE.MeshBasicMaterial({
+              map: nebTex,
+              transparent: true,
+              opacity: 0.65 - layerIdx * 0.1,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide,
+            })
           );
-          neb.mesh.position.copy(pos);
-          neb.mesh.rotation.set(rx, ry, rz);
-          this.animatedMaterials.push(neb.material);
-          this.nebulaGroup.add(neb.mesh);
+          nebMesh.position.copy(pos);
+          nebMesh.rotation.set(rx, ry, rz);
+          this.nebulaGroup.add(nebMesh);
         });
 
         const coreGlow = createGlowSprite(colC, size * 0.75, 0.58, '#ffffff');
@@ -824,19 +1053,28 @@ export class GalaxyLayer implements SceneLayer {
         }
       } else if (lm.category === 'pulsar') {
         // Crab Nebula / Vela Pulsar / SN 1987A filamentary synchrotron shell + pulsar beacon
-        const neb = createNebula(
+        const pulsarNebTex = getPrebakedNebulaDataTexture(
+          lm.id,
           '#38bdf8',
           '#fb923c',
           '#e0f2fe',
-          lm.id === 'lmc_sn1987a' ? 4.8 : 5.6,
-          0.62,
-          idx * 4.2 + 1.3,
-          3.2
+          idx * 4.2 + 1.3
         );
-        neb.mesh.position.copy(pos);
-        neb.mesh.rotation.x = -Math.PI / 2 + 0.3;
-        this.animatedMaterials.push(neb.material);
-        this.nebulaGroup.add(neb.mesh);
+        const nebSize = lm.id === 'lmc_sn1987a' ? 4.8 : 5.6;
+        const nebMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(nebSize, nebSize),
+          new THREE.MeshBasicMaterial({
+            map: pulsarNebTex,
+            transparent: true,
+            opacity: 0.68,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        nebMesh.position.copy(pos);
+        nebMesh.rotation.x = -Math.PI / 2 + 0.3;
+        this.nebulaGroup.add(nebMesh);
 
         const beacon = createGlowSprite('#e0f2fe', 3.4, 0.75, '#ffffff');
         beacon.position.copy(pos);
@@ -888,17 +1126,28 @@ export class GalaxyLayer implements SceneLayer {
         cygGlow.position.copy(pos);
         this.nebulaGroup.add(cygGlow);
       } else if (lm.id === 'lmc_n44') {
-        const n44 = createNebula('#22d3ee', '#f472b6', '#e0f2fe', 5.2, 0.48, 9.7, 2.5);
-        n44.mesh.position.copy(pos);
-        n44.mesh.rotation.x = -Math.PI / 2;
-        this.animatedMaterials.push(n44.material);
-        this.nebulaGroup.add(n44.mesh);
+        const n44Tex = getPrebakedNebulaDataTexture('lmc_n44', '#22d3ee', '#f472b6', '#e0f2fe', 9.7);
+        const n44 = new THREE.Mesh(
+          new THREE.PlaneGeometry(5.2, 5.2),
+          new THREE.MeshBasicMaterial({
+            map: n44Tex,
+            transparent: true,
+            opacity: 0.58,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          })
+        );
+        n44.position.copy(pos);
+        n44.rotation.x = -Math.PI / 2;
+        this.nebulaGroup.add(n44);
       }
     });
   }
 
-  /** Milky Way Fermi Gamma-ray Bubbles: faint magenta-blue bipolar lobes above & below Sgr A*. */
+  /** Milky Way Fermi Gamma-ray Bubbles: ultra-soft translucent lobes above & below Sgr A*. */
   private buildFermiBubbles(): void {
+    const noiseTex = getFermiNoiseDataTexture();
     const createLobe = (sign: 1 | -1) => {
       const mat = new THREE.ShaderMaterial({
         vertexShader: FERMI_BUBBLE_VERTEX,
@@ -906,17 +1155,18 @@ export class GalaxyLayer implements SceneLayer {
         uniforms: {
           uTime: { value: 0 },
           uOpacity: { value: 1 },
-          uColorInner: { value: new THREE.Color('#d946ef') },
+          uColorInner: { value: new THREE.Color('#c026d3') },
           uColorRim: { value: new THREE.Color('#38bdf8') },
+          uNoiseMap: { value: noiseTex },
         },
         transparent: true,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
-        side: THREE.DoubleSide,
+        side: THREE.FrontSide,
       });
       const mesh = new THREE.Mesh(new THREE.SphereGeometry(1, 36, 28), mat);
-      mesh.scale.set(8.6, 12.2, 8.6);
-      mesh.position.set(0, sign * 13.0, 0);
+      mesh.scale.set(7.6, 11.4, 7.6);
+      mesh.position.set(0, sign * 12.6, 0);
       if (sign < 0) mesh.rotation.x = Math.PI;
       mesh.frustumCulled = false;
       this.animatedMaterials.push(mat);
@@ -926,7 +1176,7 @@ export class GalaxyLayer implements SceneLayer {
     createLobe(-1);
   }
 
-  /** Relativistic jet beam + synchrotron knots (M87, Centaurus A, M82). */
+  /** Relativistic jet beam + synchrotron knots (M87, Centaurus A, M82) with soft outer tip fade. */
   private buildRelativisticJet(
     targetVec: THREE.Vector3,
     length: number,
@@ -939,17 +1189,18 @@ export class GalaxyLayer implements SceneLayer {
 
     dirs.forEach((d) => {
       const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d);
-      const coneGeo = new THREE.ConeGeometry(2.1, length, 24, 1, true);
-      coneGeo.translate(0, length / 2, 0);
-      // Narrow at origin, wider outward: invert cone orientation
       const beamGeo = new THREE.CylinderGeometry(2.2, 0.35, length, 24, 1, true);
       beamGeo.translate(0, length / 2, 0);
-      coneGeo.dispose();
 
-      const beamMat = new THREE.MeshBasicMaterial({
-        color: colorA,
+      const beamMat = new THREE.ShaderMaterial({
+        vertexShader: JET_BEAM_VERTEX,
+        fragmentShader: JET_BEAM_FRAGMENT,
+        uniforms: {
+          uColor: { value: new THREE.Color(colorA) },
+          uBaseOpacity: { value: 0.32 },
+          uOpacity: { value: 1 },
+        },
         transparent: true,
-        opacity: 0.28,
         blending: THREE.AdditiveBlending,
         depthWrite: false,
         side: THREE.DoubleSide,
@@ -962,10 +1213,15 @@ export class GalaxyLayer implements SceneLayer {
       coreGeo.translate(0, length * 0.46, 0);
       const coreBeam = new THREE.Mesh(
         coreGeo,
-        new THREE.MeshBasicMaterial({
-          color: colorB,
+        new THREE.ShaderMaterial({
+          vertexShader: JET_BEAM_VERTEX,
+          fragmentShader: JET_BEAM_FRAGMENT,
+          uniforms: {
+            uColor: { value: new THREE.Color(colorB) },
+            uBaseOpacity: { value: 0.55 },
+            uOpacity: { value: 1 },
+          },
           transparent: true,
-          opacity: 0.5,
           blending: THREE.AdditiveBlending,
           depthWrite: false,
           side: THREE.DoubleSide,
@@ -975,87 +1231,12 @@ export class GalaxyLayer implements SceneLayer {
       this.jetGroup.add(coreBeam);
 
       // Bright synchrotron knots along the jet (e.g. HST-1)
-      [0.24, 0.48, 0.72, 0.92].forEach((t, k) => {
-        const knot = createGlowSprite(k % 2 === 0 ? colorB : colorA, 4.2 - k * 0.5, 0.55, '#ffffff');
+      [0.24, 0.48, 0.72].forEach((t, k) => {
+        const knot = createGlowSprite(k % 2 === 0 ? colorB : colorA, 4.0 - k * 0.6, 0.5, '#ffffff');
         knot.position.copy(d).multiplyScalar(length * t);
         this.jetGroup.add(knot);
       });
     });
-  }
-
-  /** Soft photographic spiral glow (1024px) with carved inner-arm dust lanes. */
-  private static makeDiskTexture(
-    arms: Array<{ offset: number; major: boolean }>,
-    barAngle: number,
-    armRgb = '147,197,253'
-  ): THREE.CanvasTexture {
-    const size = 1024;
-    const canvas = document.createElement('canvas');
-    canvas.width = size;
-    canvas.height = size;
-    const ctx = canvas.getContext('2d')!;
-    const rand = mulberry32(777);
-    const cx = size / 2;
-    const cy = size / 2;
-    const px = size / 118;
-
-    const core = ctx.createRadialGradient(cx, cy, 0, cx, cy, 17 * px);
-    core.addColorStop(0, 'rgba(255,243,218,0.62)');
-    core.addColorStop(0.35, 'rgba(254,215,170,0.26)');
-    core.addColorStop(1, 'rgba(254,215,170,0)');
-    ctx.fillStyle = core;
-    ctx.fillRect(0, 0, size, size);
-
-    for (let i = 0; i < 9500; i++) {
-      const arm = arms[i % arms.length];
-      const r = 5.5 + Math.pow(rand(), 0.74) * 47;
-      const winding = 0.24 * Math.pow(r, 0.76);
-      const scatter = (arm.major ? 2.1 : 3.0) * (0.42 + r / 48);
-      const ang = arm.offset + winding + (gaussianRandom(rand) * scatter) / Math.max(8, r);
-      const x = cx + Math.cos(ang) * r * px;
-      const y = cy + Math.sin(ang) * r * px * 0.98;
-      const t = Math.min(1, r / 50);
-      let col = armRgb;
-      if (t < 0.36) col = '254,215,170';
-      else if (rand() < 0.16) col = '244,114,182';
-      const a = 0.024 + rand() * 0.044;
-      ctx.fillStyle = `rgba(${col},${a})`;
-      ctx.beginPath();
-      ctx.arc(x, y, (0.9 + rand() * 2.1) * (size / 512), 0, Math.PI * 2);
-      ctx.fill();
-    }
-
-    ctx.save();
-    ctx.globalCompositeOperation = 'destination-out';
-    for (let i = 0; i < 1600; i++) {
-      const arm = arms[i % arms.length];
-      const r = 7 + rand() * 38;
-      const winding = 0.24 * Math.pow(r, 0.76);
-      const ang = arm.offset + winding - 0.095 + gaussianRandom(rand) * 0.045;
-      const x = cx + Math.cos(ang) * r * px;
-      const y = cy + Math.sin(ang) * r * px * 0.98;
-      ctx.fillStyle = `rgba(0,0,0,${0.08 + rand() * 0.16})`;
-      ctx.beginPath();
-      ctx.arc(x, y, (1.4 + rand() * 2.6) * (size / 512), 0, Math.PI * 2);
-      ctx.fill();
-    }
-    ctx.restore();
-
-    ctx.save();
-    ctx.translate(cx, cy);
-    ctx.rotate(barAngle);
-    const barGrad = ctx.createLinearGradient(-11 * px, 0, 11 * px, 0);
-    barGrad.addColorStop(0, 'rgba(254,215,170,0)');
-    barGrad.addColorStop(0.5, 'rgba(254,215,170,0.2)');
-    barGrad.addColorStop(1, 'rgba(254,215,170,0)');
-    ctx.fillStyle = barGrad;
-    ctx.fillRect(-11 * px, -1.9 * px, 22 * px, 3.8 * px);
-    ctx.restore();
-
-    const tex = new THREE.CanvasTexture(canvas);
-    tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    return tex;
   }
 
   public getSupernovaWorldPosition(): THREE.Vector3 {

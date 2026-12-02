@@ -271,6 +271,18 @@ export class UIManager {
       case 'pegasi51':
         this.sceneManager.flyToPlanet('pegasi51', 'pegasi51_b');
         break;
+      case 'fermi-bubbles':
+        this.sceneManager.focusGalaxyLandmark('milkyway', 'fermi_bubbles');
+        break;
+      case 'saturn':
+        this.sceneManager.flyToPlanet('solar', 'saturn');
+        break;
+      case 'halley-comet':
+        this.sceneManager.focusStarSystemFeature('solar', 'solar_comet');
+        break;
+      case 'kuiper-belt':
+        this.sceneManager.focusStarSystemFeature('solar', 'kuiper_belt');
+        break;
     }
 
     syncDeepLink(this.state);
@@ -296,6 +308,11 @@ export class UIManager {
     if (panel === 'info') {
       document.body.classList.toggle('info-open', open);
     }
+    this.sceneManager.engine.applySmartViewOffset(
+      this.state.showInfo,
+      this.state.showControls,
+      this.state.photoMode
+    );
   }
 
   /** Push persisted state into the panel visibility and mode classes. */
@@ -376,6 +393,11 @@ export class UIManager {
     document.body.classList.toggle('photo-mode', this.state.photoMode);
     document.getElementById('photo-actions')?.classList.toggle('hidden', !this.state.photoMode);
     document.getElementById('btn-photo-mode')?.setAttribute('aria-pressed', String(this.state.photoMode));
+    this.sceneManager.engine.applySmartViewOffset(
+      this.state.showInfo,
+      this.state.showControls,
+      this.state.photoMode
+    );
   }
 
   public togglePhotoMode(): void {

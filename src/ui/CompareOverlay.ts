@@ -8,11 +8,13 @@ import { CameraController } from '../core/CameraController';
 import { SceneManager } from '../core/SceneManager';
 import {
   GALAXIES,
+  GALAXY_LANDMARKS_BY_ID,
   STAR_SYSTEMS_CATALOG,
   SUPERCLUSTERS,
   OBSERVABLE_STRUCTURES,
   PLANET_MOONS,
   PLANET_DIAMETER_KM,
+  SOLAR_COMETS,
   getSystemBodies,
 } from '../data/cosmicData';
 import { toBn } from '../utils/math';
@@ -158,6 +160,81 @@ export class CompareOverlay {
       });
     });
 
+    const halley = SOLAR_COMETS[0];
+    if (halley) {
+      list.push({
+        id: halley.id,
+        nameBn: 'হ্যালির ধূমকেতু (নিউক্লিয়াস)',
+        nameEn: halley.name,
+        groupBn: 'সৌরজগতের ধূমকেতু',
+        color: halley.color,
+        sizeValue: 15,
+        sizeUnitBn: 'কিমি',
+        metrics: [
+          { label: 'নিউক্লিয়াস', value: '~১৫ × ৮ কিমি' },
+          { label: 'কক্ষপথ কাল', value: `${toBn(halley.orbitPeriodYears)} বছর` },
+          { label: 'উৎকেন্দ্রিকতা', value: toBn(halley.eccentricity) },
+          { label: 'অর্ধ-প্রধান অক্ষ', value: `${toBn(halley.semiMajorAU)} AU` },
+        ],
+        navigate: () => {
+          this.close();
+          this.sceneManager.focusStarSystemFeature('solar', 'solar_comet');
+        },
+      });
+    }
+
+    const crab = STAR_SYSTEMS_CATALOG.crab_pulsar;
+    if (crab) {
+      list.push({
+        id: crab.id,
+        nameBn: 'ক্র্যাব পালসার (নিউট্রন তারা)',
+        nameEn: crab.name,
+        groupBn: 'এক্সোটিক নাক্ষত্রিক অবশেষ',
+        color: crab.star.color,
+        sizeValue: 20,
+        sizeUnitBn: 'কিমি',
+        metrics: [
+          { label: 'ব্যাস', value: '~২০ কিমি (~১.৪ M☉)' },
+          { label: 'ঘূর্ণন স্পন্দন', value: '৩০.২ বার/সেকেন্ড' },
+          { label: 'দূরত্ব', value: `~${toBn(crab.distanceLy ?? 6500)} আলোকবর্ষ` },
+          { label: 'চৌম্বক ক্ষেত্র', value: '~৩.৮ × ১০¹² গাউস' },
+        ],
+        navigate: () => {
+          this.close();
+          this.sceneManager.transitionToScale(ScaleLevel.STAR_SYSTEM, { systemId: 'crab_pulsar' });
+          this.cameraCtrl.animateTo(
+            crab.defaultCamera.theta,
+            crab.defaultCamera.phi,
+            crab.defaultCamera.radius,
+            [0, 0, 0]
+          );
+        },
+      });
+    }
+
+    const fermi = (GALAXY_LANDMARKS_BY_ID.milkyway ?? []).find((l) => l.id === 'fermi_bubbles');
+    if (fermi) {
+      list.push({
+        id: fermi.id,
+        nameBn: fermi.labelBn,
+        nameEn: fermi.label,
+        groupBn: 'আকাশগঙ্গার কাঠামো',
+        color: fermi.color,
+        sizeValue: (fermi.radiusKly ?? 25) * 2,
+        sizeUnitBn: 'হাজার আলোকবর্ষ',
+        metrics: [
+          { label: 'মোট উচ্চতা', value: '~৫০,০০০ আলোকবর্ষ' },
+          { label: 'আবিষ্কার', value: 'Fermi-LAT (২০১০)' },
+          { label: 'বিকিরণ', value: 'গামা-রে / eROSITA X-ray' },
+          { label: 'দূরত্ব', value: `~${toBn(fermi.distanceKly ?? 26.7)} kly` },
+        ],
+        navigate: () => {
+          this.close();
+          this.sceneManager.focusGalaxyLandmark('milkyway', 'fermi_bubbles');
+        },
+      });
+    }
+
     this.items = list;
   }
 
@@ -237,8 +314,10 @@ export class CompareOverlay {
 
     const presets = [
       { label: '🌍 পৃথিবী vs বৃহস্পতি', a: 'earth', b: 'jupiter' },
-      { label: '🪐 পৃথিবী vs প্লুটো', a: 'earth', b: 'pluto' },
-      { label: '🌋 পৃথিবী vs ৫৫ ক্যানক্রি e', a: 'earth', b: 'cancri55_e' },
+      { label: '🪐 শনি vs পৃথিবী', a: 'saturn', b: 'earth' },
+      { label: '❄️ পৃথিবী vs প্লুটো', a: 'earth', b: 'pluto' },
+      { label: '💫 ক্র্যাব পালসার vs হ্যালির ধূমকেতু', a: 'crab_pulsar', b: 'halley_comet' },
+      { label: '🫧 ফার্মি বাবল vs আকাশগঙ্গা', a: 'fermi_bubbles', b: 'milkyway' },
       { label: '🌌 আকাশগঙ্গা vs M87', a: 'milkyway', b: 'm87' },
       { label: '🕸️ ল্যানিয়াকিয়া vs সরস্বতী', a: 'laniakea', b: 'saraswati' },
     ];

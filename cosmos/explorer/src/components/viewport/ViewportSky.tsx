@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { useExplorer } from '@/state/explorer';
-import { useAllObjects } from '@/data/queries';
+import { useAllObjects, useApiStatus, useSurveyFootprints } from '@/data/queries';
 import { EvidenceBadge } from '@/components/ui/Badge';
 import { formatMpc } from '@/lib/format';
 import type { CosmicObject } from '@/types/cosmos';
@@ -63,31 +63,43 @@ function getRaDec(o: CosmicObject): { ra: number; dec: number } | null {
 
 const SKY_LABEL_IDS = new Set([
   'virgo',
+  'api-virgo-cluster',
   'shapley',
   'sloan-great-wall',
+  'api-sdss-sloan-wall',
   'boss-great-wall',
+  'api-sdss-boss-wall',
   'giant-arc',
+  'api-desi-giant-arc',
   'hercules-crb-wall',
   'jades-gs-z14-0',
   'gn-z11',
   'saraswati-supercluster',
+  'api-sdss-saraswati',
 ]);
 
 export function ViewportSky() {
   const { data } = useAllObjects();
+  const { data: footprints } = useSurveyFootprints();
+  const { data: apiStatus } = useApiStatus();
   const filters = useExplorer((s) => s.filters);
   const cosmicWebOn = useExplorer((s) => s.layers['cosmic-web'].visible);
+  const footprintLayer = useExplorer((s) => s.layers['survey-footprint']);
+  const toggleLayer = useExplorer((s) => s.toggleLayer);
   const selectedId = useExplorer((s) => s.selectedId);
   const hoveredId = useExplorer((s) => s.hoveredId);
   const select = useExplorer((s) => s.select);
   const hover = useExplorer((s) => s.hover);
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
+  const showFootprints = footprintLayer.visible || !!filters.survey;
+
   const visibleObjects = useMemo(() => {
     return (data ?? []).filter((o) => {
       if (!cosmicWebOn && (o.id.startsWith('sim-web-') || o.id.startsWith('sim-void-'))) {
         return false;
       }
+      if (filters.survey && o.survey !== filters.survey) return false;
       if (filters.types.length && !filters.types.includes(o.type)) return false;
       if (filters.evidence.length && !filters.evidence.includes(o.evidence)) return false;
       if (filters.maxRedshift !== undefined) {
@@ -137,8 +149,22 @@ export function ViewportSky() {
     center: buildGalacticCurvePath(0),
     north: buildGalacticCurvePath(10),
     south: buildGalacticCurvePath(-10),
+    mask5N: buildGalacticCurvePath(5),
+    mask5S: buildGalacticCurvePath(-5),
     sgrA: galacticToEquatorial(0, 0),
   }), []);
+
+  const activeFootprints = useMemo(() => {
+    const list = footprints ?? [];
+    if (!showFootprints) return [];
+    if (filters.survey) {
+      const match = list.filter(
+        (fp) => fp.label === filters.survey || fp.label.startsWith(filters.survey!),
+      );
+      return match.length ? match : list;
+    }
+    return list;
+  }, [footprints, showFootprints, filters.survey]);
 
   const activeObj = useMemo(
     () => visibleObjects.find((o) => o.id === (hoveredId ?? selectedId)) ?? null,
@@ -152,7 +178,7 @@ export function ViewportSky() {
     const sx = ((e.clientX - rect.left) / rect.width) * W;
     const sy = ((e.clientY - rect.top) / rect.height) * H;
     let best: CosmicObject | null = null;
-    let bestDist = 144; // 12 px radius squared in 1080x540 space
+    let bestDist = 144;
     for (const pt of simGalaxies) {
       const dx = pt.x - sx;
       const dy = pt.y - sy;
@@ -175,6 +201,22 @@ export function ViewportSky() {
           <span className="text-ink-muted">
             দৃশ্যমান: {visibleObjects.length.toLocaleString('en-US')} বস্তু
           </span>
+          <span className="rounded-sm border border-border-subtle bg-panel px-1.5 py-0.5 text-[10px] text-ink-subtle">
+            {apiStatus?.source === 'live-api' ? 'লাইভ API' : 'স্ট্যাটিক স্ন্যাপশট'}
+          </span>
+          <button
+            type="button"
+            aria-pressed={footprintLayer.visible}
+            onClick={() => toggleLayer('survey-footprint')}
+            className={
+              'rounded-sm border px-2 py-0.5 text-[10px] transition-colors ' +
+              (footprintLayer.visible
+                ? 'border-accent/50 bg-accent/15 text-accent'
+                : 'border-border-subtle bg-panel text-ink-subtle hover:text-ink')
+            }
+          >
+            জরিপ ফুটেজ (SDSS/DESI/2MRS)
+          </button>
         </div>
         <div className="flex flex-wrap items-center gap-3 text-[10px] text-ink-subtle">
           <span className="inline-flex items-center gap-1">
@@ -193,7 +235,7 @@ export function ViewportSky() {
             <span className="inline-block h-2 w-2 rounded-full bg-[#7DD3FC]" /> SIM গ্যালাক্সি
           </span>
           <span className="inline-flex items-center gap-1 text-[#FBBF24]">
-            <span className="inline-block h-2 w-3 rounded-sm bg-[#D97706]/40 border border-[#F59E0B]/60" /> Zone of Avoidance |b|&lt;10°
+            <span className="inline-block h-2 w-3 rounded-sm border border-[#F59E0B]/60 bg-[#D97706]/40" /> Zone of Avoidance |b|&lt;10°
           </span>
         </div>
       </div>
@@ -211,8 +253,71 @@ export function ViewportSky() {
             className="relative h-full w-full"
             onClick={handleSvgClick}
             role="img"
-            aria-label="Equirectangular sky atlas showing galaxies, superclusters, great walls, and the Milky Way Zone of Avoidance"
+            aria-label="Equirectangular sky atlas showing galaxies, superclusters, great walls, survey footprints, and the Milky Way Zone of Avoidance"
           >
+            {/* Survey Coverage Footprints (SDSS DR17, DESI DR1, 2MRS, Planck PSZ2) */}
+            {activeFootprints.map((fp) => {
+              const fillOp = Math.min(0.28, Math.max(0.08, footprintLayer.opacity * 0.45));
+              const strokeOp = Math.min(0.85, Math.max(0.35, footprintLayer.opacity * 2.2));
+              return (
+                <g key={`fp-${fp.id}`}>
+                  {fp.coverage === 'region' && fp.regions.map((r) => {
+                    const rx = (r.raMin / 360) * W;
+                    const rw = ((r.raMax - r.raMin) / 360) * W;
+                    const ry = H / 2 - (r.decMax / 90) * (H / 2);
+                    const rh = ((r.decMax - r.decMin) / 180) * H;
+                    return (
+                      <g key={`${fp.id}-${r.name}`}>
+                        <rect
+                          x={rx}
+                          y={ry}
+                          width={rw}
+                          height={rh}
+                          fill={fp.color}
+                          fillOpacity={fillOp}
+                          stroke={fp.color}
+                          strokeOpacity={strokeOp}
+                          strokeWidth={1.1}
+                          strokeDasharray={fp.id === 'desi-dr1' ? '5 3' : undefined}
+                        />
+                        {rw > 90 && (
+                          <text
+                            x={rx + 6}
+                            y={ry + 13}
+                            fill={fp.color}
+                            fontSize="9.5"
+                            opacity={0.9}
+                          >
+                            {fp.label} · {r.name}
+                          </text>
+                        )}
+                      </g>
+                    );
+                  })}
+                  {fp.id === '2mrs' && (
+                    <>
+                      <path
+                        d={galacticCurves.mask5N}
+                        fill="none"
+                        stroke={fp.color}
+                        strokeWidth={1}
+                        strokeDasharray="3 3"
+                        strokeOpacity={0.6}
+                      />
+                      <path
+                        d={galacticCurves.mask5S}
+                        fill="none"
+                        stroke={fp.color}
+                        strokeWidth={1}
+                        strokeDasharray="3 3"
+                        strokeOpacity={0.6}
+                      />
+                    </>
+                  )}
+                </g>
+              );
+            })}
+
             {/* Coordinate Grid: RA every 30°, Dec every 30° */}
             {Array.from({ length: 13 }).map((_, i) => {
               const ra = i * 30;
@@ -364,18 +469,34 @@ export function ViewportSky() {
                     </text>
                   )}
                   <title>
-                    {obj.name} ({obj.type} · {obj.evidence})
+                    {obj.name} ({obj.type} · {obj.evidence}{obj.survey ? ` · ${obj.survey}` : ''})
                   </title>
                 </g>
               );
             })}
           </svg>
 
+          {activeFootprints.length > 0 && (
+            <div className="pointer-events-none absolute right-2 top-2 flex flex-wrap gap-1.5 rounded border border-border-subtle bg-panel/90 px-2 py-1 text-[9.5px] text-ink-subtle backdrop-blur">
+              {activeFootprints.map((fp) => (
+                <span key={fp.id} className="inline-flex items-center gap-1">
+                  <span className="h-2 w-2 rounded-xs" style={{ backgroundColor: fp.color }} />
+                  {fp.label} ({fp.areaDeg2.toLocaleString('en-US')} deg²)
+                </span>
+              ))}
+            </div>
+          )}
+
           {activeObj && (
             <div className="pointer-events-none absolute bottom-2 left-2 rounded-md border border-border-strong bg-panel/95 px-2.5 py-1.5 text-[11px] shadow-lg backdrop-blur">
               <div className="flex items-center gap-2">
                 <span className="font-semibold text-ink">{activeObj.name}</span>
                 <EvidenceBadge kind={activeObj.evidence} />
+                {activeObj.survey && (
+                  <span className="rounded-sm border border-accent/40 bg-accent/10 px-1.5 py-0.5 text-[9.5px] text-accent">
+                    {activeObj.survey}
+                  </span>
+                )}
               </div>
               <div className="mt-0.5 text-[10px] text-ink-subtle">
                 {activeObj.ra !== undefined && activeObj.dec !== undefined
