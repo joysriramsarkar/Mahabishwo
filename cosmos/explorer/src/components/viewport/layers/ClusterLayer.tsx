@@ -13,6 +13,39 @@ const WIRE_SPHERE_GEO = new THREE.SphereGeometry(1, 14, 12);
 const CORE_SPHERE_GEO = new THREE.SphereGeometry(0.35, 10, 10);
 const SIM_NODE_GEO = new THREE.IcosahedronGeometry(0.32, 1);
 const ACTIVE_RING_GEO = new THREE.RingGeometry(1.015, 1.045, 48);
+const GREAT_WALL_SPINE_GEO = new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.92, -0.24, -0.35),
+    new THREE.Vector3(-0.46, 0.14, 0.28),
+    new THREE.Vector3(0, 0, 0),
+    new THREE.Vector3(0.48, -0.18, -0.22),
+    new THREE.Vector3(0.92, 0.26, 0.34),
+  ]),
+  28,
+  0.055,
+  8,
+  false,
+);
+const GREAT_WALL_BRANCH_GEO = new THREE.TubeGeometry(
+  new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-0.62, 0.36, 0.24),
+    new THREE.Vector3(-0.18, -0.1, -0.18),
+    new THREE.Vector3(0.24, 0.18, 0.22),
+    new THREE.Vector3(0.68, -0.34, -0.28),
+  ]),
+  20,
+  0.036,
+  6,
+  false,
+);
+const WALL_BEACON_POSITIONS: [number, number, number][] = [
+  [-0.92, -0.24, -0.35],
+  [-0.46, 0.14, 0.28],
+  [0.48, -0.18, -0.22],
+  [0.92, 0.26, 0.34],
+  [-0.62, 0.36, 0.24],
+  [0.68, -0.34, -0.28],
+];
 
 interface Props {
   objects: CosmicObject[];
@@ -66,7 +99,8 @@ export function ClusterLayer({
         const p = o.positionMpc;
         const focusOffset = Math.max(45, r * 2.4);
         const isActive = selectedId === o.id || hoveredId === o.id;
-        const wireOpacity = (type === 'great-wall' ? 0.24 : 0.17) * opacity;
+        const isWall = type === 'great-wall';
+        const wireOpacity = (isWall ? 0.10 : 0.17) * opacity;
         const coreOpacity = (isActive ? 0.95 : 0.74) * opacity;
 
         return (
@@ -93,6 +127,21 @@ export function ClusterLayer({
             <mesh geometry={CORE_SPHERE_GEO}>
               <meshBasicMaterial color={color} transparent opacity={coreOpacity} fog={false} />
             </mesh>
+            {isWall && (
+              <>
+                <mesh geometry={GREAT_WALL_SPINE_GEO}>
+                  <meshBasicMaterial color={color} transparent opacity={(isActive ? 0.92 : 0.62) * opacity} fog={false} />
+                </mesh>
+                <mesh geometry={GREAT_WALL_BRANCH_GEO}>
+                  <meshBasicMaterial color="#FDE047" transparent opacity={(isActive ? 0.75 : 0.42) * opacity} fog={false} />
+                </mesh>
+                {WALL_BEACON_POSITIONS.map((bp, bIdx) => (
+                  <mesh key={bIdx} geometry={CORE_SPHERE_GEO} position={bp} scale={0.22}>
+                    <meshBasicMaterial color="#FDE047" transparent opacity={(isActive ? 0.95 : 0.75) * opacity} fog={false} />
+                  </mesh>
+                ))}
+              </>
+            )}
             {isActive && (
               <mesh geometry={ACTIVE_RING_GEO} rotation={[Math.PI / 2, 0, 0]}>
                 <meshBasicMaterial color="#FDE047" side={THREE.DoubleSide} transparent opacity={0.6} fog={false} />

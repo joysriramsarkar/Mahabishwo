@@ -188,6 +188,13 @@ export type ObservableStructureKind =
   | 'void'
   | 'horizon';
 
+export interface ObservableStructureSubRegion {
+  id: string;
+  nameBn: string;
+  redshift: string;
+  detailBn: string;
+}
+
 export interface ObservableStructureData extends CosmicObjectBase {
   kind: ObservableStructureKind;
   distanceGly: number;
@@ -198,6 +205,10 @@ export interface ObservableStructureData extends CosmicObjectBase {
   sourceName: string;
   constellationBn?: string;
   diameterMly?: number;
+  coordsNoteBn?: string;
+  discoveryMethodBn?: string;
+  scientificDebateBn?: string;
+  subRegions?: ObservableStructureSubRegion[];
 }
 
 export type EvidenceLevel = 'OBS' | 'REC' | 'SIM' | 'VIS' | 'MOCK';

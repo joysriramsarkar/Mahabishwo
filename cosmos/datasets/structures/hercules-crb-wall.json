@@ -1,0 +1,24 @@
+{
+  "id": "hercules-crb-wall",
+  "name": "Hercules–Corona Borealis Great Wall",
+  "nameBn": "হারকিউলিস–করোনা বোরিয়ালিস ওয়াল",
+  "evidence": "OBS",
+  "boundaryKind": "model-dependent",
+  "redshiftRange": { "min": 1.6, "max": 2.1 },
+  "estimatedSpan": { "valueGly": 10.0, "valueMpc": 3000, "uncertainty": null },
+  "comovingDistance": { "valueGly": 10.0, "uncertainty": null },
+  "skyRegion": {
+    "constellations": ["Hercules", "Corona Borealis", "Bootes", "Draco", "Lyra"],
+    "raRangeDeg": [240, 260],
+    "decRangeDeg": [20, 48]
+  },
+  "tracer": "Swift BAT & Fermi GBM Long Gamma-Ray Bursts (GRBs)",
+  "scientificDebate": "Candidate superstructure exceeding ~1.2 Gly homogeneity scale; subject to active selection-bias and bootstrap isotropy scrutiny (Horvath et al. 2014, 2015, 2020; Christian 2020).",
+  "subRegions": [
+    { "id": "hcbw-core", "name": "Hercules Core", "z": 1.95 },
+    { "id": "hcbw-crb-arc", "name": "Corona Borealis Filament Arc", "z": 1.75 },
+    { "id": "hcbw-bootes-draco", "name": "Bootes-Draco Branch", "z": 1.85 },
+    { "id": "hcbw-lyra-spur", "name": "Lyra-Cygnus Spur", "z": 1.68 }
+  ],
+  "source": "Horvath, Hakkila & Bagoly 2014 (A&A 561, L12); Horvath et al. 2020 (MNRAS)"
+}

@@ -506,3 +506,13 @@ def region_local_group():
         "region": "local-group",
         "galaxies": _read_dataset_json("local-group/galaxies.json"),
     }
+
+
+@app.get("/v1/structures/{structure_id}")
+def structure_detail(structure_id: str):
+    if structure_id == "hercules-crb-wall":
+        return _read_dataset_json("structures/hercules-crb-wall.json")
+    o = OBJECTS.get(structure_id)
+    if not o:
+        raise HTTPException(404, f"structure {structure_id} not found")
+    return o

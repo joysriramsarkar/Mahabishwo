@@ -748,15 +748,47 @@ const BASE_OBSERVABLE_STRUCTURES: ObservableStructureData[] = [
     kind: 'great-wall',
     distanceGly: 10.0,
     spanGly: 10.0,
+    diameterMly: 10000,
     redshiftLabel: 'z ≈ 1.6 – 2.1',
+    constellationBn: 'হারকিউলিস · করোনা বোরিয়ালিস · বুটিস · ড্রাকো',
+    coordsNoteBn: 'RA ~২৪০°–২৬০°, Dec ~+২০°–+৪৮° (উত্তর গোলার্ধ)',
+    discoveryMethodBn: 'Swift BAT ও Fermi GBM দীর্ঘ-স্থায়ী গামা-রে বার্স্ট (GRB) স্থানিক ও রেডশিফট ক্লাস্টারিং বিশ্লেষণ।',
+    scientificDebateBn:
+      'আধুনিক কসমোলজির "End of Greatness" (~১.২ Gly সমরূপতার সীমা)-এর তুলনায় বহু বড় হওয়ায় এটি মহাজাগতিক সমরূপতা নিয়ে বিতর্কের কেন্দ্রবিন্দু; যদিও পরবর্তী গবেষণায় সিলেকশন-বায়াস ও নমুনা আকার নিয়ে আলোচনা অব্যাহত রয়েছে।',
     color: '#fb7185',
     position: [204, 134, -108],
     description:
-      'A candidate ~10 billion light-year gamma-ray burst clustering across cosmic-noon filaments (statistical significance debated).',
+      'Largest candidate superstructure known in the observable universe (~10 billion light-years across), traced via clustered gamma-ray bursts during Cosmic Noon (z ~ 1.6-2.1).',
     descriptionBn:
-      'কসমিক-নুন যুগে (z ≈ ১.৬–২.১) গামা-রে বার্স্ট ক্লাস্টারিংয়ে শনাক্ত প্রায় ১০ বিলিয়ন আলোকবর্ষ বিস্তৃত বৃহৎ কাঠামো (পরিসংখ্যানগত সীমাসহ)।',
+      'দৃশ্যমান মহাবিশ্বের এখন পর্যন্ত চিহ্নিত বৃহত্তম সম্ভাব্য মহাপ্রাচীর—প্রায় ১০ বিলিয়ন আলোকবর্ষ (~৩ Gpc) জুড়ে বিস্তৃত গামা-রে বার্স্ট ও গ্যালাক্সি ফিলামেন্টের বিশাল শৃঙ্খল। মহাবিশ্বের বয়স যখন মাত্র ~৩–৪ বিলিয়ন বছর (কসমিক নুন যুগ), তখনকার তীব্র তারা-জন্ম অঞ্চলের চিহ্ন বহন করে।',
+    subRegions: [
+      {
+        id: 'hcbw_core',
+        nameBn: 'হারকিউলিস কেন্দ্রীয় GRB ঘনত্ব কোর',
+        redshift: 'z ≈ ১.৮ – ২.১',
+        detailBn: 'Swift/Fermi জরিপে সর্বোচ্চ ঘনত্বের গামা-রে বার্স্ট গুচ্ছ অঞ্চল (~১০ Gly দূরত্বে)।',
+      },
+      {
+        id: 'hcbw_crb_arc',
+        nameBn: 'করোনা বোরিয়ালিস প্লাজমা ও ফিলামেন্ট আর্ক',
+        redshift: 'z ≈ ১.৬ – ১.৯',
+        detailBn: 'মূল প্রাচীরের পশ্চিম বাঁক জুড়ে বিস্তৃত উচ্চ-রেডশিফট গ্যাস ও প্রোটোক্লাস্টার সেতু।',
+      },
+      {
+        id: 'hcbw_bootes_draco',
+        nameBn: 'বুটিস–ড্রাকো উত্তর শাখা',
+        redshift: 'z ≈ ১.৭ – ২.০',
+        detailBn: 'উত্তর আকাশের বিস্তৃত কৌণিক শাখা—যা প্রাচীরটির ~১২৫° দিগন্ত বিস্তার তৈরি করে।',
+      },
+      {
+        id: 'hcbw_lyra_spur',
+        nameBn: 'লিরা–সিগনাস প্রান্তীয় স্পার',
+        redshift: 'z ≈ ১.৬ – ১.৮',
+        detailBn: 'প্রাচীরের প্রান্তভাগে অবস্থিত অপেক্ষাকৃত কম ঘনত্বের আন্তঃফিলামেন্ট সংযোগ।',
+      },
+    ],
     evidence: 'OBS',
-    sourceName: 'A&A — Horváth et al. (2014)',
+    sourceName: 'A&A — Horváth et al. (2014, 2020)',
     sourceUrl: 'https://en.wikipedia.org/wiki/Hercules%E2%80%93Corona_Borealis_Great_Wall',
   },
   {

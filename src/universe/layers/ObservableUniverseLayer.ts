@@ -642,7 +642,130 @@ export class ObservableUniverseLayer implements SceneLayer {
         this.structureGlows.push({ sprite, baseSize: glowSize });
       }
 
-      if (isWallOrLqg && pos.lengthSq() > 4) {
+      if (obs.id === 'hercules_crb_wall' && pos.lengthSq() > 4) {
+        // Dedicated multi-branch ~10 Gly Hercules–Corona Borealis Great Wall complex:
+        // 3 braided filament sheets arching across Cosmic Noon + 15 Fermi/Swift GRB beacons
+        const wallCol = new THREE.Color(obs.color);
+        const grbCol = new THREE.Color('#fde047');
+        const arcAccent = new THREE.Color('#38bdf8');
+        const { u, v } = orthogonalBasis(pos.clone().normalize());
+        const branches = [
+          {
+            tDir: u.clone().addScaledVector(v, 0.32).normalize(),
+            nDir: v.clone().normalize(),
+            halfLen: 84,
+            waveAmp: 0.28,
+            knots: 11,
+            spread: 6.2,
+            perKnot: 48,
+            col: wallCol,
+          },
+          {
+            tDir: u.clone().addScaledVector(v, -0.45).normalize(),
+            nDir: v.clone().addScaledVector(u, 0.25).normalize(),
+            halfLen: 68,
+            waveAmp: -0.22,
+            knots: 9,
+            spread: 5.0,
+            perKnot: 32,
+            col: wallCol.clone().lerp(new THREE.Color('#f472b6'), 0.5),
+          },
+          {
+            tDir: v.clone().addScaledVector(u, 0.55).normalize(),
+            nDir: pos.clone().normalize(),
+            halfLen: 52,
+            waveAmp: 0.18,
+            knots: 7,
+            spread: 4.5,
+            perKnot: 24,
+            col: wallCol.clone().lerp(arcAccent, 0.35),
+          },
+        ];
+
+        const grbCrossPts: THREE.Vector3[] = [];
+        branches.forEach((br, bIdx) => {
+          const pts: THREE.Vector3[] = [];
+          for (let k = 0; k < br.knots; k++) {
+            const s = (k / (br.knots - 1)) * 2 - 1;
+            const knot = pos
+              .clone()
+              .addScaledVector(br.tDir, s * br.halfLen)
+              .addScaledVector(br.nDir, Math.sin(s * Math.PI * 0.9) * br.halfLen * br.waveAmp);
+            if (knot.length() > SPHERE_RADIUS - 12) {
+              knot.normalize().multiplyScalar(SPHERE_RADIUS - 12);
+            }
+            pts.push(knot);
+            addVolumetricHalo(knot, br.col, bIdx === 0 ? 28 : 20, bIdx === 0 ? 0.22 : 0.15);
+
+            // Anchor outer wings to global web network so surrounding filaments converge cleanly
+            if (bIdx === 0 && (k === 1 || k === br.knots - 2)) {
+              webNodes.push({ pos: knot.clone(), color: wallCol, major: true });
+            }
+
+            // Fermi/Swift Gamma-Ray Burst (GRB) cluster beacons along the wall
+            if ((bIdx === 0 && k % 2 === 0) || (bIdx > 0 && k % 3 === 1)) {
+              const beacon = createGlowSprite('#fef08a', bIdx === 0 ? 11.5 : 8.5, 0.72, '#fb7185');
+              beacon.position.copy(knot);
+              beacon.userData.evidence = 'OBS';
+              this.webGroup.add(beacon);
+
+              const rCross = bIdx === 0 ? 4.8 : 3.4;
+              grbCrossPts.push(
+                knot.clone().add(new THREE.Vector3(-rCross, 0, 0)),
+                knot.clone().add(new THREE.Vector3(rCross, 0, 0)),
+                knot.clone().add(new THREE.Vector3(0, -rCross, 0)),
+                knot.clone().add(new THREE.Vector3(0, rCross, 0))
+              );
+            }
+
+            for (let g = 0; g < br.perKnot; g++) {
+              const p = new THREE.Vector3(
+                knot.x + gaussianRandom(rand) * br.spread,
+                knot.y + gaussianRandom(rand) * br.spread,
+                knot.z + gaussianRandom(rand) * br.spread
+              );
+              if (p.length() > SPHERE_RADIUS - 6) continue;
+              const col = br.col
+                .clone()
+                .lerp(g % 7 === 0 ? grbCol : new THREE.Color('#ffffff'), rand() * 0.58);
+              galaxyParticles.push({
+                pos: p,
+                color: col,
+                size: g % 9 === 0 ? 0.95 + rand() * 0.9 : 0.5 + rand() * 0.85,
+              });
+            }
+          }
+
+          for (let k = 1; k < pts.length; k++) {
+            addCurvedStrand(
+              pts[k - 1],
+              pts[k],
+              br.col,
+              br.col.clone().lerp(new THREE.Color('#fde047'), 0.25),
+              10,
+              0.14,
+              primaryLinePositions,
+              primaryLineColors,
+              bIdx === 0 ? 1.25 : 0.92
+            );
+          }
+        });
+
+        if (grbCrossPts.length > 0) {
+          const grbGeo = new THREE.BufferGeometry().setFromPoints(grbCrossPts);
+          const grbMat = new THREE.LineBasicMaterial({
+            color: '#fde047',
+            transparent: true,
+            opacity: 0.68,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          });
+          const grbLines = new THREE.LineSegments(grbGeo, grbMat);
+          grbLines.frustumCulled = false;
+          grbLines.userData.evidence = 'OBS';
+          this.webGroup.add(grbLines);
+        }
+      } else if (isWallOrLqg && pos.lengthSq() > 4) {
         const obsCol = new THREE.Color(obs.color);
         const { u, v } = orthogonalBasis(pos.clone().normalize());
         const tangent = u.clone().addScaledVector(v, (rand() - 0.5) * 0.8).normalize();

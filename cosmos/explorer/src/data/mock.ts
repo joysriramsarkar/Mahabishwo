@@ -684,8 +684,8 @@ export const OBSERVABLE_LANDMARKS: CosmicObject[] = (() => {
       redshift: { value: 1.85, unit: 'z', method: 'Gamma-ray burst clustering' },
       distanceMpc: { value: herculesCrb.chiMpc, unit: 'Mpc', method: 'Planck18 χ(z)' },
       radiusMpc: 1500,
-      summary: 'গামা-রে বার্স্ট ক্লাস্টারিংয়ে প্রস্তাবিত ~৩ Gpc স্কেলের কাঠামো (সিলেকশন-বায়াস/p-value বিতর্কিত)।',
-      sources: src('Horváth et al. 2014 (A&A)', 'Swift/Fermi'),
+      summary: 'হারকিউলিস, করোনা বোরিয়ালিস, বুটিস ও ড্রাকো জুড়ে ~১০ বিলিয়ন আলোকবর্ষ (~৩ Gpc) বিস্তৃত Swift BAT/Fermi GBM গামা-রে বার্স্ট ক্লাস্টারিং কাঠামো (সিলেকশন-বায়াস/p-value বিতর্কিত)।',
+      sources: src('Horváth et al. 2014, 2020 (A&A / MNRAS)', 'Swift/Fermi'),
     },
     {
       id: 'cosmic-dawn-protocluster',

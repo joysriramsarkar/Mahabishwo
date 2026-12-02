@@ -1047,6 +1047,58 @@ export class InfoPanel {
       )
       .join('');
 
+    const universePct = Math.min(100, (obs.spanGly / 93) * 100);
+    const scaleCompareHtml =
+      obs.spanGly >= 0.5 && obs.kind !== 'horizon'
+        ? `
+      <div class="mt-3 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
+        <div class="flex items-center justify-between text-[10px] text-slate-300 mb-1">
+          <span>দৃশ্যমান মহাবিশ্ব (৯৩ Gly)-এর তুলনায় বিস্তার</span>
+          <span class="font-mono font-semibold text-rose-300">~${toBn(universePct.toFixed(1))}%</span>
+        </div>
+        <div class="h-1.5 rounded-full bg-slate-800 overflow-hidden">
+          <div class="h-full rounded-full" style="width:${Math.max(4, universePct).toFixed(1)}%; background:${obs.color}"></div>
+        </div>
+        ${obs.coordsNoteBn ? `<div class="text-[10px] text-slate-400 mt-1.5">${obs.coordsNoteBn}</div>` : ''}
+      </div>`
+        : '';
+
+    const discoveryHtml = obs.discoveryMethodBn
+      ? `
+      <div class="mt-2.5 p-2.5 rounded-xl bg-sky-500/10 border border-sky-400/20 text-[11px] text-slate-200 leading-snug">
+        <span class="font-semibold text-sky-300">আবিষ্কার ও শনাক্তকরণ পদ্ধতি:</span> ${obs.discoveryMethodBn}
+      </div>`
+      : '';
+
+    const subRegionsHtml =
+      obs.subRegions && obs.subRegions.length > 0
+        ? `
+      <div class="mt-3">
+        <div class="text-[10px] uppercase tracking-wider text-slate-400 font-semibold mb-1.5">প্রধান উপ-অঞ্চল ও ক্লাস্টার শাখা (${toBn(obs.subRegions.length)})</div>
+        <div class="space-y-1.5">
+          ${obs.subRegions
+            .map(
+              (sr) => `
+            <div class="bg-white/5 border border-white/10 rounded-xl px-2.5 py-2">
+              <div class="flex items-center justify-between gap-2">
+                <span class="text-[11px] font-semibold text-white">${sr.nameBn}</span>
+                <span class="text-[10px] font-mono text-amber-300 shrink-0">${sr.redshift}</span>
+              </div>
+              <p class="text-[10px] text-slate-300 mt-0.5 leading-snug">${sr.detailBn}</p>
+            </div>`
+            )
+            .join('')}
+        </div>
+      </div>`
+        : '';
+
+    const debateHtml = obs.scientificDebateBn
+      ? `
+      <div class="mt-2.5 p-2.5 rounded-xl bg-amber-500/10 border border-amber-400/25 text-[10.5px] text-amber-100/90 leading-snug">
+        <span class="font-semibold text-amber-300">বৈজ্ঞানিক বিতর্ক ও সীমা:</span> ${obs.scientificDebateBn}
+      </div>`
+      : '';
+
     this.container.innerHTML = `
       <div class="flex items-start justify-between gap-2 pb-2.5 border-b border-white/10">
         <div class="min-w-0">
@@ -1066,7 +1118,13 @@ export class InfoPanel {
 
       <p class="mt-3 text-xs text-slate-300 leading-relaxed">${obs.descriptionBn}</p>
 
+      ${scaleCompareHtml}
+
       <div class="mt-3 grid grid-cols-2 gap-1.5">${statsHtml}</div>
+
+      ${discoveryHtml}
+      ${subRegionsHtml}
+      ${debateHtml}
 
       <button id="btn-obs-local" type="button"
         class="mt-3 w-full py-1.5 px-2.5 rounded-xl text-[11px] font-semibold bg-sky-500/20 border border-sky-400/40 text-sky-100 hover:bg-sky-500/35 transition">
@@ -1075,10 +1133,10 @@ export class InfoPanel {
 
       ${renderProvenanceFooter({
         evidence: obs.evidence,
-        evidenceLabel: obs.evidence === 'OBS' ? 'জরিপ পর্যবেক্ষণ' : 'পুনর্গঠিত প্রবাহ-মানচিত্র',
+        evidenceLabel: obs.evidence === 'OBS' ? 'জরিপ পর্যবেক্ষণ + VIS প্রাচীর' : 'পুনর্গঠিত প্রবাহ-মানচিত্র',
         uncertaintyNote:
           obs.kind === 'great-wall' || obs.kind === 'lqg'
-            ? 'Gpc-স্কেল কাঠামোতে pattern-finding bias সম্ভব; দূরত্ব ও বিস্তৃতি Planck18 কসমোলজিতে আনুমানিক।'
+            ? 'Gpc-স্কেল কাঠামোতে pattern-finding bias সম্ভব; দূরত্ব ও বিস্তৃতি Planck18 কসমোলজিতে আনুমানিক এবং ফিলামেন্টগুলো VIS (দৃশ্যায়ন) স্তর।'
             : 'দূরত্ব ও রেডশিফট Planck18 (H₀=67.66) অনুসারে; কসমোলজিক্যাল মডেলে ±৭% রেঞ্জ প্রযোজ্য।',
         sourceName: obs.sourceName,
         sourceUrl: obs.sourceUrl,
