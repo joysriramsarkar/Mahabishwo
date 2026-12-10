@@ -8,6 +8,7 @@
  * cost stays low even in the God's Eye view.
  */
 import * as THREE from 'three';
+import { tagEvidence } from '../core/evidenceClassification';
 import type { MemberClusterData, SuperclusterData } from '../core/types';
 import { buildStarData, createStarPoints, createGlowSprite } from './helpers';
 import { mulberry32, gaussianRandom, seedFromString } from '../utils/math';
@@ -228,11 +229,10 @@ export function buildSuperclusterClouds(
   // superclusters last guarantees they are never swallowed by the backdrop.
   // Tag all procedurally generated galaxy swarms and filaments as VIS so
   // visualization-only geometry is never conflated with OBS/REC/SIM data.
-  root.userData.evidence = 'VIS';
+  tagEvidence(root, 'VIS');
   root.traverse((object) => {
     object.renderOrder = 4;
-    object.userData.evidence = 'VIS';
-    object.userData.evidenceLabel = 'VIS · দৃশ্যায়ন জ্যামিতি';
+    tagEvidence(object, 'VIS');
   });
 
   return { group: root, material, glows };

@@ -75,7 +75,7 @@ function renderProvenanceFooter(spec: ProvenanceSpec): string {
   return `
     <div class="mt-4 pt-2.5 border-t border-white/10 space-y-1.5 text-[11px]">
       <div class="flex items-center justify-between gap-2">
-        <span class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${badgeStyle}">${spec.evidence} • ${spec.evidenceLabel}</span>
+        <span data-evidence="${spec.evidence}" class="px-1.5 py-0.5 rounded border text-[10px] font-mono font-semibold ${badgeStyle}">${spec.evidence} • ${spec.evidenceLabel}</span>
         <a href="${spec.sourceUrl}" target="_blank" rel="noopener noreferrer"
           class="text-sky-300 hover:text-sky-200 underline underline-offset-2 truncate max-w-[175px]">
           ${spec.sourceName} ↗
