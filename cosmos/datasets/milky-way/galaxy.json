@@ -7,7 +7,8 @@
   "solarGalacticPosition": {
     "galactocentricRadiusKpc": { "value": 8.178, "unit": "kpc", "uncertainty": 0.026, "evidence": "OBS", "source": "GRAVITY Collaboration 2019 (A&A 625, L10)" },
     "verticalOffsetPc": { "value": 20.8, "unit": "pc", "uncertainty": 0.3, "evidence": "OBS", "source": "Bennett & Bovy 2019 (MNRAS 482, 1417)" },
-    "circularVelocityKmS": { "value": 232.8, "unit": "km/s", "uncertainty": null, "evidence": "REC", "source": "McMillan 2017 (MNRAS 465, 76)" }
+    "circularVelocityKmS": { "value": 232.8, "unit": "km/s", "uncertainty": 8.0, "evidence": "REC", "source": "McMillan 2017 (MNRAS 465, 76)" },
+    "localDarkMatterDensity": { "value": 0.013, "unit": "M_sun/pc^3", "uncertainty": 0.003, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016 (ARA&A 54, 529)" }
   },
   "centralBlackHole": {
     "name": "Sagittarius A*",
@@ -18,21 +19,24 @@
   "massComponents": {
     "stellarDisk": {
       "profile": "exponential",
-      "massSolar": { "value": 4.6e10, "unit": "M_sun", "uncertainty": null, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016 (ARA&A 54, 529)" },
+      "massSolar": { "value": 4.6e10, "unit": "M_sun", "uncertainty": 0.6e10, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016 (ARA&A 54, 529)" },
       "scaleLengthKpc": 2.6,
       "thinScaleHeightKpc": 0.3,
       "thickScaleHeightKpc": 0.9
     },
     "bulgeAndBar": {
       "profile": "hernquist",
-      "massSolar": { "value": 1.6e10, "unit": "M_sun", "uncertainty": null, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016" },
+      "massSolar": { "value": 1.6e10, "unit": "M_sun", "uncertainty": 0.3e10, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016" },
       "scaleRadiusKpc": 0.7,
       "barHalfLengthKpc": 5.0,
-      "barAngleDeg": 27.0
+      "barHalfLengthUncertaintyKpc": 0.5,
+      "barAngleDeg": 27.0,
+      "barAngleUncertaintyDeg": 3.0,
+      "patternSpeedKmSKpc": { "value": 39.0, "unit": "km/s/kpc", "uncertainty": 3.0, "evidence": "REC", "source": "Bovy et al. 2019 (MNRAS 489, 4962)" }
     },
     "darkMatterHalo": {
       "profile": "NFW",
-      "virialMassM200Solar": { "value": 1.15e12, "unit": "M_sun", "uncertainty": null, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016 / Gaia DR3" },
+      "virialMassM200Solar": { "value": 1.15e12, "unit": "M_sun", "uncertainty": 0.25e12, "evidence": "REC", "source": "Bland-Hawthorn & Gerhard 2016 / Gaia DR3" },
       "scaleRadiusKpc": 19.6,
       "concentration": 11.2
     }
