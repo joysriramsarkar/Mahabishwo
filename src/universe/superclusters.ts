@@ -9,6 +9,7 @@
  */
 import * as THREE from 'three';
 import { tagEvidence } from '../core/evidenceClassification';
+import { reconstructedPosition } from '../data/superclusterReconstruction';
 import type { MemberClusterData, SuperclusterData } from '../core/types';
 import { buildStarData, createStarPoints, createGlowSprite } from './helpers';
 import { mulberry32, gaussianRandom, seedFromString } from '../utils/math';
@@ -63,7 +64,10 @@ export function getSuperclusterMemberNodes(
   scale = 1
 ): SuperclusterMemberNode[] {
   const radius = superclusterVisualRadius(sc, scale);
-  const center = new THREE.Vector3(...sc.position);
+  const dataCenter = reconstructedPosition(sc);
+  const center = dataCenter
+    ? new THREE.Vector3(dataCenter.x, dataCenter.y, dataCenter.z)
+    : new THREE.Vector3(...sc.position);
   return sc.members.map((member) => {
     const local = new THREE.Vector3(...member.offset).multiplyScalar(radius);
     return {
@@ -96,8 +100,12 @@ export function buildSuperclusterClouds(
     const radius = superclusterVisualRadius(sc, scale);
     const flatten = 0.74;
     const baseColor = new THREE.Color(sc.color);
+    const reconstructed = reconstructedPosition(sc);
+    const center = reconstructed
+      ? new THREE.Vector3(reconstructed.x, reconstructed.y, reconstructed.z)
+      : new THREE.Vector3(...sc.position);
     const cloud = new THREE.Group();
-    cloud.position.set(...sc.position);
+    cloud.position.copy(center);
     root.add(cloud);
 
     const nodes = getSuperclusterMemberNodes(sc, scale);
@@ -177,7 +185,7 @@ export function buildSuperclusterClouds(
         p.y += gaussianRandom(rand) * spread * flatten;
         p.z += gaussianRandom(rand) * spread;
         const color = baseColor.clone().lerp(WHITE, 0.2 + rand() * 0.65);
-        particles.push({ pos: p, color, size: 1.1 + rand() * 1.8 });
+        particles.push({ pos: center.clone().add(p), color, size: 1.1 + rand() * 1.8 });
       }
     }
 
@@ -195,7 +203,7 @@ export function buildSuperclusterClouds(
           center.z + clampSigma(gaussianRandom(rand)) * spread
         );
         const color = baseColor.clone().lerp(WHITE, rand() * 0.7);
-        particles.push({ pos: p, color, size: 0.9 + rand() * 1.6 });
+        particles.push({ pos: center.clone().add(p), color, size: 0.9 + rand() * 1.6 });
       }
     });
 
@@ -209,7 +217,7 @@ export function buildSuperclusterClouds(
         clampSigma(gaussianRandom(rand), 2.1) * sigma
       );
       const color = baseColor.clone().lerp(WHITE, 0.1 + rand() * 0.5);
-      particles.push({ pos: p, color, size: 0.7 + rand() * 1.2 });
+      particles.push({ pos: center.clone().add(p), color, size: 0.7 + rand() * 1.2 });
     }
   });
 

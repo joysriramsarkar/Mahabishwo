@@ -353,6 +353,27 @@ const BASE_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 260,
     galaxyCount: 100000,
     massSOL: '1 × 10¹⁷',
+    mass: {
+      value: 1e17,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Velocity-watershed basin mass estimate',
+      evidence: 'REC',
+      source: 'Tully et al. 2014 (Nature 513, 71)',
+    },
+    boundary: {
+      kind: 'watershed',
+      definition: 'Peculiar-velocity watershed basin; the boundary is probabilistic, not a virialised surface',
+      referenceModel: 'Cosmicflows / Tully et al. 2014',
+      sourceUrl: 'https://www.nature.com/articles/nature13674',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 187.7,
+      decDeg: 12.7,
+      distanceMpc: 16.5,
+      redshift: 0.0037,
+    },
     members: [
       {
         id: 'virgo',
@@ -426,6 +447,27 @@ const BASE_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 200,
     galaxyCount: 80000,
     massSOL: '5 × 10¹⁷',
+    mass: {
+      value: 5e17,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Estimated supercluster complex mass',
+      evidence: 'REC',
+      source: 'Wikipedia — Shapley Supercluster',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Redshift overdensity around the Abell 3558 core',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Shapley_Supercluster',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 201.98,
+      decDeg: -31.48,
+      distanceMpc: 199.0,
+      redshift: 0.048,
+    },
     members: [
       {
         id: 'abell_3558',
@@ -488,6 +530,27 @@ const BASE_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 150,
     galaxyCount: 45000,
     massSOL: '2 × 10¹⁷',
+    mass: {
+      value: 2e17,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Estimated supercluster complex mass',
+      evidence: 'REC',
+      source: 'Wikipedia — Perseus–Pisces Supercluster',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Perseus–Pisces chain redshift overdensity',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Perseus-Pisces_Supercluster',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 49.95,
+      decDeg: 41.03,
+      distanceMpc: 73.6,
+      redshift: 0.018,
+    },
     members: [
       {
         id: 'perseus',
@@ -539,6 +602,27 @@ const BASE_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 100,
     galaxyCount: 30000,
     massSOL: '1.5 × 10¹⁷',
+    mass: {
+      value: 1.5e17,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Estimated supercluster complex mass',
+      evidence: 'REC',
+      source: 'Wikipedia — Coma Supercluster',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Coma–Leo filament redshift overdensity',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Coma_Supercluster',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 186.74,
+      decDeg: 23.9,
+      distanceMpc: 98.4,
+      redshift: 0.023,
+    },
     members: [
       {
         id: 'coma_cluster',
@@ -579,6 +663,27 @@ const BASE_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 165,
     galaxyCount: 60,
     massSOL: 'Negligible',
+    mass: {
+      value: null,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Void mass is not a bound-object mass',
+      evidence: 'REC',
+      source: 'Wikipedia — Boötes Void',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Catalogued underdensity region',
+      referenceModel: 'Redshift-survey underdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Bo%C3%B6tes_Void',
+      confidence: 'low',
+    },
+    realCoordinates: {
+      raDeg: 218.0,
+      decDeg: 46.0,
+      distanceMpc: 215.0,
+      redshift: 0.052,
+    },
     members: [],
     sourceUrl: 'https://en.wikipedia.org/wiki/Bo%C3%B6tes_Void',
     sourceName: 'Wikipedia — Boötes Void',

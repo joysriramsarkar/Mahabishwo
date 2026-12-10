@@ -95,6 +95,27 @@ export const EXTRA_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 275,
     galaxyCount: 95000,
     massSOL: '5 × 10¹⁷',
+    mass: {
+      value: 5e17,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Estimated supercluster complex mass',
+      evidence: 'REC',
+      source: 'ApJ — Fleenor et al. (2005)',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Horologium–Reticulum redshift overdensity',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Horologium_Supercluster',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 47.55,
+      decDeg: -52.7,
+      distanceMpc: 254.0,
+      redshift: 0.063,
+    },
     members: [
       {
         id: 'abell_3128',
@@ -208,6 +229,27 @@ export const EXTRA_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 145,
     galaxyCount: 38000,
     massSOL: '8 × 10¹⁶',
+    mass: {
+      value: 8e16,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Estimated supercluster complex mass',
+      evidence: 'REC',
+      source: 'NED / Atlas of the Universe',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Sculptor Wall redshift overdensity',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Sculptor_Superclusters',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 0.65,
+      decDeg: -28.9,
+      distanceMpc: 258.0,
+      redshift: 0.06,
+    },
     members: [
       {
         id: 'abell_2734',
@@ -259,6 +301,27 @@ export const EXTRA_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 165,
     galaxyCount: 42000,
     massSOL: '7.6 × 10¹⁵',
+    mass: {
+      value: 7.6e15,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Catalogued member-complex mass estimate',
+      evidence: 'REC',
+      source: 'SDSS / ApJ — Barmby & Huchra',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Hercules supercluster redshift overdensity',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Hercules_Superclusters',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 240.46,
+      decDeg: 17.73,
+      distanceMpc: 153.0,
+      redshift: 0.037,
+    },
     members: [
       {
         id: 'abell_2151',
@@ -310,6 +373,27 @@ export const EXTRA_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 135,
     galaxyCount: 32000,
     massSOL: '9 × 10¹⁵',
+    mass: {
+      value: 9e15,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Catalogued member-complex mass estimate',
+      evidence: 'REC',
+      source: 'NED / Atlas of the Universe',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Leo–Ursa Major filament redshift overdensity',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Leo_Supercluster',
+      confidence: 'medium',
+    },
+    realCoordinates: {
+      raDeg: 169.15,
+      decDeg: 28.77,
+      distanceMpc: 135.0,
+      redshift: 0.033,
+    },
     members: [
       {
         id: 'abell_1185',
@@ -361,6 +445,27 @@ export const EXTRA_SUPERCLUSTERS: SuperclusterData[] = [
     radiusMly: 250,
     galaxyCount: 65000,
     massSOL: '1 × 10¹⁸',
+    mass: {
+      value: 1e18,
+      unit: 'solar_mass',
+      uncertainty: null,
+      definition: 'Estimated supercluster-complex mass',
+      evidence: 'REC',
+      source: 'ApJ — Tully (1987) / Porter & Raychaudhury',
+    },
+    boundary: {
+      kind: 'density_isosurface',
+      definition: 'Pisces–Cetus redshift overdensity complex',
+      referenceModel: 'Redshift catalogue overdensity',
+      sourceUrl: 'https://en.wikipedia.org/wiki/Pisces%E2%80%93Cetus_Supercluster_Complex',
+      confidence: 'low',
+    },
+    realCoordinates: {
+      raDeg: 10.4,
+      decDeg: -9.3,
+      distanceMpc: 227.0,
+      redshift: 0.055,
+    },
     members: [
       {
         id: 'abell_85',
