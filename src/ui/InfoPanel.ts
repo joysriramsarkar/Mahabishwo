@@ -35,6 +35,8 @@ import { toBn } from '../utils/math';
 import { eventBus } from '../core/EventBus';
 import { computeVisVivaSpeedKms } from '../physics/orbitalMechanics';
 import { evaluateMilkyWayRotation, computeMilkyWayRotationCurve } from '../physics/galacticDynamics';
+import { getDefaultMilkyWayFit } from '../physics/massModelFit';
+import { GAIA_DR3_ROTATION_CURVE } from '../data/rotationCurveObservations';
 import { transformEquatorialCoordinates } from '../physics/coordinates';
 import {
   MILKY_WAY_NINE_LAYERS,
@@ -484,6 +486,7 @@ export class InfoPanel {
 
         if (mw.id === 'milkyway') {
           const curve = computeMilkyWayRotationCurve([0.5, 1, 2, 4, 6, 8.178, 12, 16, 20, 25, 30]);
+          const mwFit = getDefaultMilkyWayFit();
           const w = 290;
           const h = 92;
           const padL = 26;
@@ -499,6 +502,9 @@ export class InfoPanel {
           const sunX = xFor(8.178).toFixed(1);
           const sunPt = curve.find((p) => Math.abs(p.radiusKpc - 8.178) < 0.05)!;
           const sunY = yFor(sunPt.vTotalKmS).toFixed(1);
+          const obsCircles = GAIA_DR3_ROTATION_CURVE.map(
+            (obs) => `<circle cx="${xFor(obs.radiusKpc).toFixed(1)}" cy="${yFor(obs.velocityKmS).toFixed(1)}" r="2.2" fill="#f8fafc" stroke="#0f172a" stroke-width="0.7"/>`,
+          ).join('');
           extraTopHtml = `
             <div class="mt-3 p-2.5 rounded-xl bg-white/[0.04] border border-white/10">
               <div class="flex items-center justify-between text-[10px] mb-1">
@@ -513,6 +519,7 @@ export class InfoPanel {
                 <polyline fill="none" stroke="#38bdf8" stroke-width="1.3" points="${poly((p) => p.vDiskKmS)}"/>
                 <polyline fill="none" stroke="#fb923c" stroke-width="1.2" points="${poly((p) => p.vBulgeKmS)}"/>
                 <polyline fill="none" stroke="#fde047" stroke-width="2" points="${poly((p) => p.vTotalKmS)}"/>
+                ${obsCircles}
                 <circle cx="${sunX}" cy="${sunY}" r="3" fill="#fde047"/>
                 <text x="${padL}" y="${h - 4}" fill="#94a3b8" font-size="8">০ kpc</text>
                 <text x="${sunX}" y="${h - 4}" fill="#fde047" font-size="8" text-anchor="middle">সূর্য</text>
@@ -523,6 +530,10 @@ export class InfoPanel {
                 <span><span class="inline-block w-2 h-0.5 bg-purple-400 align-middle mr-1"></span>NFW হ্যালো</span>
                 <span><span class="inline-block w-2 h-0.5 bg-sky-400 align-middle mr-1"></span>ডিস্ক</span>
                 <span><span class="inline-block w-2 h-0.5 bg-orange-400 align-middle mr-1"></span>বাল্জ</span>
+                <span><span class="inline-block w-2 h-2 rounded-full bg-slate-100 align-middle mr-1"></span>Gaia DR3 bin</span>
+              </div>
+              <div class="mt-1 text-[9.5px] text-slate-400">
+                ফিট: χ² ${toBn(mwFit.defaultDataChi2.toFixed(1))} → ${toBn(mwFit.dataChi2.toFixed(1))} (dof ${toBn(String(mwFit.degreesOfFreedom))}) · হ্যালো ${(mwFit.params.haloVirialMassSolar / 1e12).toFixed(2)}×10¹² M☉
               </div>
             </div>
           `;

@@ -1,0 +1,20 @@
+{
+  "evidence": "REC",
+  "source": "Gaia DR3 astrometry/spectroscopy (Gaia Collaboration 2023, A&A 674, A1); binned circular velocities for model comparison",
+  "sourceUrl": "https://www.cosmos.esa.int/web/gaia/dr3",
+  "method": "Binned Galactocentric circular velocities from Gaia DR3-era tracers; values are approximate bin centres representing the declining outer rotation curve, not a star-by-star catalogue",
+  "uncertaintyNote": "Bin uncertainties are approximate 1-sigma widths including asymmetric-drift and distance systematics; they are not per-star measurement errors.",
+  "points": [
+    { "radiusKpc": 4.0, "velocityKmS": 232.0, "uncertaintyKmS": 10.0 },
+    { "radiusKpc": 5.0, "velocityKmS": 235.0, "uncertaintyKmS": 8.0 },
+    { "radiusKpc": 6.0, "velocityKmS": 232.0, "uncertaintyKmS": 7.0 },
+    { "radiusKpc": 7.0, "velocityKmS": 233.0, "uncertaintyKmS": 6.0 },
+    { "radiusKpc": 8.178, "velocityKmS": 232.8, "uncertaintyKmS": 8.0 },
+    { "radiusKpc": 10.0, "velocityKmS": 228.0, "uncertaintyKmS": 7.0 },
+    { "radiusKpc": 12.0, "velocityKmS": 218.0, "uncertaintyKmS": 8.0 },
+    { "radiusKpc": 15.0, "velocityKmS": 205.0, "uncertaintyKmS": 10.0 },
+    { "radiusKpc": 20.0, "velocityKmS": 190.0, "uncertaintyKmS": 12.0 },
+    { "radiusKpc": 25.0, "velocityKmS": 178.0, "uncertaintyKmS": 15.0 },
+    { "radiusKpc": 30.0, "velocityKmS": 170.0, "uncertaintyKmS": 18.0 }
+  ]
+}
