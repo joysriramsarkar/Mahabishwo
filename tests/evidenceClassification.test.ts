@@ -25,6 +25,7 @@ describe('Evidence classification (OBS / REC / SIM / MOCK / VIS / UNC)', () => {
     expect(classifyEvidence({ flowDefined: true })).toBe('REC');
     expect(classifyEvidence({ boundaryKind: 'watershed' })).toBe('REC');
     expect(classifyEvidence({ boundaryKind: 'catalogue_membership' })).toBe('OBS');
+    expect(classifyEvidence({ flowDefined: true, boundaryKind: 'watershed' })).toBe('REC');
     expect(classifyEvidence({ hasRealCoordinates: true, hasMeasurement: true })).toBe('OBS');
     expect(classifyEvidence({})).toBe('UNC');
   });
