@@ -36,6 +36,7 @@ from cosmos.datasets.adapters import (  # noqa: E402
     release_for,
 )
 from cosmos.datasets.adapters.framework import LocalTableAdapter  # noqa: E402
+from cosmos.datasets.adapters.expanded_ingest import build_expanded_catalogue, summarize  # noqa: E402
 
 _VALIDATOR: ModuleType | None = None
 
@@ -198,6 +199,13 @@ def build_parser() -> argparse.ArgumentParser:
     ingest.add_argument("--execute", action="store_true", help="perform the bounded query/local read")
     ingest.add_argument("--output", type=Path, help="required with --execute; existing files are replaced only after validation")
     ingest.add_argument("--fail-on-warnings", action="store_true", help="reject sigma-null warnings as well as errors")
+    expand = commands.add_parser(
+        "expand-local",
+        help="build the expanded Local Universe catalogue from repository-local datasets (no network)",
+    )
+    expand.add_argument("--execute", action="store_true", help="write the validated expanded catalogue")
+    expand.add_argument("--output", type=Path, help="required with --execute; the seed catalogue is never overwritten by default")
+    expand.add_argument("--fail-on-warnings", action="store_true", help="reject sigma-null warnings as well as errors")
     return parser
 
 
@@ -209,6 +217,23 @@ def main(argv: list[str] | None = None) -> int:
             return 0
         if args.command == "releases":
             print(json.dumps(load_releases(), indent=2, ensure_ascii=False))
+            return 0
+        if args.command == "expand-local":
+            expanded = build_expanded_catalogue()
+            if not args.execute:
+                print(json.dumps(summarize(expanded), indent=2, ensure_ascii=False, allow_nan=False))
+                return 0
+            if args.output is None:
+                raise IngestError("--output is required with --execute")
+            if args.output.resolve() == (COSMOS / "datasets" / "local-universe.json").resolve():
+                raise IngestError("refusing to overwrite the 27-object seed catalogue; choose a separate expanded output")
+            warnings = _validated_write(expanded, args.output, args.fail_on_warnings)
+            print(json.dumps({
+                "output": str(args.output.resolve()),
+                "summary": summarize(expanded),
+                "warnings": warnings,
+                "validated_by": "scientific-knowledge/ingest/validate_catalog.py",
+            }, indent=2, ensure_ascii=False))
             return 0
         adapter = get_adapter(args.source)
         release_for(args.source, args.release)

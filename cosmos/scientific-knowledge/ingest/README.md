@@ -48,6 +48,18 @@ python cosmos/scientific-knowledge/ingest/cli.py ingest ligo --limit 5 --no-para
 
 `--output` is mandatory with `--execute`. `--fail-on-warnings` also rejects accepted sigma-null warnings. Unknown, upcoming, results-only, or schema-unreviewed releases fail closed.
 
+### Expanded local catalogue (issue #7)
+
+`expand-local` builds a separate expanded catalogue from repository-local curated datasets — the 94-galaxy Local Group catalogue through the bounded McConnachie normalizer, plus Milky Way master core measurements and globular clusters. It performs no network download, claims no new survey rows, deduplicates Milky Way satellites already in the Local Group catalogue, and refuses to overwrite the 27-object seed catalogue.
+
+```powershell
+# Summarize the expanded catalogue without writing.
+python cosmos/scientific-knowledge/ingest/cli.py expand-local
+
+# Write the gate-validated expanded catalogue (128 objects at data_version 2026-12-10.1).
+python cosmos/scientific-knowledge/ingest/cli.py expand-local --execute --output cosmos/datasets/local-universe-expanded.json
+```
+
 ### Local formats and column maps
 
 CSV, TSV, TXT, DAT, and JSON row lists are supported with the standard library. FITS and Parquet are intentionally not parsed; convert a **small** official export externally and record that conversion in your provenance workflow. A JSON wrapper can be selected with `--list-key` (for example `parameters` for a Planck parameter-table export).
