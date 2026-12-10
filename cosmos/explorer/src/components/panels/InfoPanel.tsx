@@ -2,12 +2,11 @@ import { useEffect, useMemo, useState } from 'react';
 import { useExplorer } from '@/state/explorer';
 import { useObjectDetail, useAllObjects, useApiStatus } from '@/data/queries';
 import { EvidenceBadge } from '@/components/ui/Badge';
-import { formatMpc, formatMassMsun } from '@/lib/format';
-import { Pin, Focus, GitCompare, ExternalLink, HelpCircle, ArrowLeft, Compass } from 'lucide-react';
+import { formatMpc } from '@/lib/format';
+import { Pin, Focus, GitCompare, HelpCircle, ArrowLeft, Compass } from 'lucide-react';
 import { computeCaveats, whyIsThisHere } from '@/lib/caveats';
-import { distanceRangeForH0 } from '@/lib/cosmology';
 import { positionForFrame } from '@/lib/frameTransform';
-import { CoordinateFrameInspector } from '@/components/panels/CoordinateFrameInspector';
+import { ScientificInspectors } from '@/components/panels/ScientificInspectors';
 import type { CosmicObject } from '@/types/cosmos';
 
 type DirectoryFilter = 'all' | 'great-wall' | 'supercluster' | 'cluster' | 'void' | 'galaxy';
@@ -99,33 +98,7 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
 
             {obj.summary && <p className="text-[12px] text-ink-subtle">{obj.summary}</p>}
 
-            <dl className="grid grid-cols-2 gap-x-3 gap-y-2 text-[12px]">
-              <Field label={`Render অবস্থান (${frame})`}>
-                {(() => { const p = positionForFrame(obj, frame); return `(${p.x.toFixed(1)}, ${p.y.toFixed(1)}, ${p.z.toFixed(1)})`; })()}
-              </Field>
-              <Field label="Source comoving (Mpc)">
-                ({obj.positionMpc.x.toFixed(1)}, {obj.positionMpc.y.toFixed(1)}, {obj.positionMpc.z.toFixed(1)})
-              </Field>
-              {obj.ra !== undefined && obj.dec !== undefined && (
-                <Field label="RA / Dec">
-                  {obj.ra.toFixed(2)}°, {obj.dec >= 0 ? '+' : ''}{obj.dec.toFixed(2)}°
-                </Field>
-              )}
-              {obj.ra !== undefined && obj.dec !== undefined && (
-                <div className="col-span-2">
-                  <CoordinateFrameInspector
-                    raDeg={obj.ra}
-                    decDeg={obj.dec}
-                    distanceMpc={obj.distanceMpc?.value}
-                  />
-                </div>
-              )}
-              {obj.redshift && <Field label="redshift">z = {obj.redshift.value.toFixed(3)}</Field>}
-              {obj.distanceMpc && <Field label="দূরত্ব">{formatMpc(obj.distanceMpc.value)}</Field>}
-              {obj.radiusMpc && <Field label="ব্যাসার্ধ">{formatMpc(obj.radiusMpc)}</Field>}
-              {obj.massMsun && <Field label="ভর">{formatMassMsun(obj.massMsun.value)}</Field>}
-              {obj.survey && <Field label="জরিপ">{obj.survey}</Field>}
-            </dl>
+            <ScientificInspectors obj={obj} frame={frame} />
 
             <div className="flex flex-wrap gap-1.5">
               <ActionButton onClick={() => flyToObject(obj)}>
@@ -166,26 +139,8 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
               <p className="text-[11px] text-ink-muted">এই বস্তুর line-of-sight velocity অনুপস্থিত — Observed/Comoving টগলে এর অবস্থান বদলাবে না; velocity বানানো হয়নি।</p>
             )}
 
-            {obj.distanceMpc && (
-              <p className="text-[11px] text-ink-muted">
-                H₀-রেঞ্জ: {distanceRangeForH0(obj.distanceMpc.value).low.toFixed(1)}–{distanceRangeForH0(obj.distanceMpc.value).high.toFixed(1)} Mpc (SH0ES–Planck18, ±৭%)
-                {obj.distanceMpc.low !== undefined && obj.distanceMpc.high !== undefined
-                  ? ` · উদ্ধৃত অনিশ্চয়তা: ${formatMpc(obj.distanceMpc.low)}–${formatMpc(obj.distanceMpc.high)}`
-                  : ' · উদ্ধৃত অনিশ্চয়তা: অজানা / পরিমাপ নেই'}
-              </p>
-            )}
-
-            <section>
-              <h4 className="mb-1 text-[11px] font-semibold uppercase tracking-wider text-ink-subtle">সূত্র</h4>
-              <ul className="space-y-1 text-[11px] text-ink-muted">
-                {obj.sources.map((s, i) => (
-                  <li key={i} className="flex items-center gap-1">
-                    <ExternalLink size={10} />
-                    {s.dataset} · {s.release}
-                  </li>
-                ))}
-              </ul>
-            </section>
+            {/* Sources, H0 range and cited uncertainties now live in the
+                Uncertainty/Object tabs of ScientificInspectors above. */}
           </article>
         )}
       </div>
@@ -326,15 +281,6 @@ function StructureDirectory({
         ))}
       </div>
     </div>
-  );
-}
-
-function Field({ label, children }: { label: string; children: React.ReactNode }) {
-  return (
-    <>
-      <dt className="text-[10px] uppercase tracking-wider text-ink-muted">{label}</dt>
-      <dd className="font-mono tabular-nums text-ink">{children}</dd>
-    </>
   );
 }
 

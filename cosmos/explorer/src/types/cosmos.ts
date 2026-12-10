@@ -51,6 +51,15 @@ export interface SourceRef {
   accessedAt: string;
 }
 
+export interface WavelengthObservation {
+  /** Observatory band or wavelength regime, e.g. "Optical (HST ACS)". */
+  band: string;
+  survey?: string;
+  quantity?: string;
+  value?: UncertainValue;
+  note?: string;
+}
+
 export interface CosmicObject {
   id: string;
   name: string;
@@ -68,6 +77,10 @@ export interface CosmicObject {
   distanceMpc?: UncertainValue;
   distanceKind?: DistanceKind;
   massMsun?: UncertainValue;
+  /** Mean density when explicitly catalogued; otherwise the inspector derives it from mass+radius and says so. */
+  density?: UncertainValue;
+  /** Multi-wavelength observations actually ingested for this object. Absent = no band value ingested. */
+  observations?: WavelengthObservation[];
   radiusMpc?: number;
   parentId?: string;
   childIds?: string[];

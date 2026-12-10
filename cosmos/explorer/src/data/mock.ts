@@ -86,6 +86,10 @@ export const LANDMARK_OBJECTS: CosmicObject[] = [
     distanceMpc: { value: 16.5, unit: 'Mpc', low: 16.4, high: 16.6, method: 'SBF (ACS Virgo Survey)' },
     radiusMpc: 2.2, massMsun: { value: 1.2e15, unit: 'Msun', low: 1.0e15, high: 1.5e15 },
     summary: 'নিকটতম বৃহৎ গ্যালাক্সি গুচ্ছ (~১,৬৫০ ছায়াপথ, ত্রিখণ্ডিত উপগোষ্ঠী ও কেন্দ্রে M87)।',
+    observations: [{
+      band: 'Optical (HST ACS)', survey: 'ACS Virgo Cluster Survey', quantity: 'distance',
+      value: { value: 16.5, unit: 'Mpc', low: 16.4, high: 16.6, method: 'SBF (ACS Virgo Survey)' },
+    }],
     sources: src('Mei et al. 2007 / ACS Virgo Cluster Survey', 'ApJ 655'),
   },
   {
@@ -96,6 +100,10 @@ export const LANDMARK_OBJECTS: CosmicObject[] = [
     distanceMpc: { value: 0.04959, unit: 'Mpc', low: 0.04905, high: 0.05013, method: 'Detached eclipsing binaries' },
     radiusMpc: 0.014,
     summary: 'আকাশগঙ্গার বৃহত্তম উপগ্রহ ছায়াপথ; ট্যারান্টুলা নীহারিকার আবাস।',
+    observations: [{
+      band: 'Optical (detached eclipsing binaries)', survey: 'Pietrzyński et al. 2019', quantity: 'distance',
+      value: { value: 0.04959, unit: 'Mpc', low: 0.04905, high: 0.05013, method: 'Detached eclipsing binaries' },
+    }],
     sources: src('Pietrzyński et al. 2019', 'Nature 567'),
   },
   {
@@ -116,6 +124,10 @@ export const LANDMARK_OBJECTS: CosmicObject[] = [
     distanceMpc: { value: 0.752, unit: 'Mpc', low: 0.725, high: 0.779, method: 'TRGB / Cepheid compilation' },
     radiusMpc: 0.047,
     summary: 'লোকাল গ্রুপের বৃহত্তম সর্পিল ছায়াপথ (~২.৫ মিলিয়ন আলোকবর্ষ দূরে)।',
+    observations: [{
+      band: 'Optical/NIR (TRGB/Cepheid)', survey: 'McConnachie 2012', quantity: 'distance',
+      value: { value: 0.752, unit: 'Mpc', low: 0.725, high: 0.779, method: 'TRGB / Cepheid compilation' },
+    }],
     sources: src('McConnachie 2012', 'AJ 144'),
   },
   {
