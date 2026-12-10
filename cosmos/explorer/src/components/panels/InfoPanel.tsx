@@ -7,6 +7,7 @@ import { Pin, Focus, GitCompare, ExternalLink, HelpCircle, ArrowLeft, Compass } 
 import { computeCaveats, whyIsThisHere } from '@/lib/caveats';
 import { distanceRangeForH0 } from '@/lib/cosmology';
 import { positionForFrame } from '@/lib/frameTransform';
+import { CoordinateFrameInspector } from '@/components/panels/CoordinateFrameInspector';
 import type { CosmicObject } from '@/types/cosmos';
 
 type DirectoryFilter = 'all' | 'great-wall' | 'supercluster' | 'cluster' | 'void' | 'galaxy';
@@ -109,6 +110,15 @@ export function InfoPanel({ embedded = false }: { embedded?: boolean }) {
                 <Field label="RA / Dec">
                   {obj.ra.toFixed(2)}°, {obj.dec >= 0 ? '+' : ''}{obj.dec.toFixed(2)}°
                 </Field>
+              )}
+              {obj.ra !== undefined && obj.dec !== undefined && (
+                <div className="col-span-2">
+                  <CoordinateFrameInspector
+                    raDeg={obj.ra}
+                    decDeg={obj.dec}
+                    distanceMpc={obj.distanceMpc?.value}
+                  />
+                </div>
               )}
               {obj.redshift && <Field label="redshift">z = {obj.redshift.value.toFixed(3)}</Field>}
               {obj.distanceMpc && <Field label="দূরত্ব">{formatMpc(obj.distanceMpc.value)}</Field>}

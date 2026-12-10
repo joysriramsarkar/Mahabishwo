@@ -44,6 +44,12 @@ export interface Cartesian3 {
   z: number;
 }
 
+/** Celestial reference frames understood by the spatial store and inspectors. */
+export type CoordinateFrame = 'ICRS' | 'FK5' | 'Galactic' | 'Supergalactic';
+
+/** All transforms use the J2000.0 equatorial reference frame. */
+export const COORDINATE_EPOCH = 'J2000.0' as const;
+
 function normalizeDeg(deg: number): number {
   const m = deg % 360;
   return m < 0 ? m + 360 : m;
@@ -95,12 +101,83 @@ export function galacticToSupergalactic(lDeg: number, bDeg: number): Supergalact
   };
 }
 
+/** Convert Cartesian back to spherical (longitude, latitude, radius). */
+export function cartesianToSpherical(v: Cartesian3): { lonDeg: number; latDeg: number; radius: number } {
+  const radius = Math.hypot(v.x, v.y, v.z);
+  if (radius === 0) return { lonDeg: 0, latDeg: 0, radius: 0 };
+  return {
+    lonDeg: normalizeDeg(Math.atan2(v.y, v.x) * RAD_TO_DEG),
+    latDeg: Math.asin(Math.max(-1, Math.min(1, v.z / radius))) * RAD_TO_DEG,
+    radius,
+  };
+}
+
+/** Convert Galactic (l, b) back to ICRS (RA, Dec). Exact inverse of icrsToGalactic. */
+export function galacticToIcrs(lDeg: number, bDeg: number): { raDeg: number; decDeg: number } {
+  const l = lDeg * DEG_TO_RAD;
+  const b = bDeg * DEG_TO_RAD;
+  const gx = Math.cos(b) * Math.cos(l);
+  const gy = Math.cos(b) * Math.sin(l);
+  const gz = Math.sin(b);
+  // Transpose of the orthogonal J2000 ICRS -> Galactic matrix.
+  const x = ICRS_TO_GAL[0][0] * gx + ICRS_TO_GAL[1][0] * gy + ICRS_TO_GAL[2][0] * gz;
+  const y = ICRS_TO_GAL[0][1] * gx + ICRS_TO_GAL[1][1] * gy + ICRS_TO_GAL[2][1] * gz;
+  const z = ICRS_TO_GAL[0][2] * gx + ICRS_TO_GAL[1][2] * gy + ICRS_TO_GAL[2][2] * gz;
+  return {
+    raDeg: normalizeDeg(Math.atan2(y, x) * RAD_TO_DEG),
+    decDeg: Math.asin(Math.max(-1, Math.min(1, z))) * RAD_TO_DEG,
+  };
+}
+
+/** Convert Supergalactic (SGL, SGB) back to Galactic (l, b). */
+export function supergalacticToGalactic(sglDeg: number, sgbDeg: number): GalacticCoord {
+  const alpha = (sglDeg - 90) * DEG_TO_RAD;
+  const sgb = sgbDeg * DEG_TO_RAD;
+  const sinSgb = Math.sin(sgb);
+  const cosSgb = Math.cos(sgb);
+
+  // Galactic-frame pole and zero-longitude basis of the supergalactic system.
+  const px = Math.cos(SGP_B_RAD) * Math.cos(SGP_L_RAD);
+  const py = Math.cos(SGP_B_RAD) * Math.sin(SGP_L_RAD);
+  const pz = Math.sin(SGP_B_RAD);
+  const qx = -Math.sin(SGP_L_RAD);
+  const qy = Math.cos(SGP_L_RAD);
+  // r = p x q
+  const rx = -pz * qy;
+  const ry = pz * qx;
+  const rz = px * qy - py * qx;
+
+  const gx = sinSgb * px + cosSgb * (Math.cos(alpha) * rx + Math.sin(alpha) * qx);
+  const gy = sinSgb * py + cosSgb * (Math.cos(alpha) * ry + Math.sin(alpha) * qy);
+  const gz = sinSgb * pz + cosSgb * (Math.cos(alpha) * rz);
+  return {
+    lDeg: normalizeDeg(Math.atan2(gy, gx) * RAD_TO_DEG),
+    bDeg: Math.asin(Math.max(-1, Math.min(1, gz))) * RAD_TO_DEG,
+  };
+}
+
+/** Cartesian Mpc in the ICRS basis -> RA/Dec + radial distance. */
+export function cartesianToIcrs(v: Cartesian3): EquatorialCoord {
+  const s = cartesianToSpherical(v);
+  return { raDeg: s.lonDeg, decDeg: s.latDeg, distanceMpc: s.radius };
+}
+
+/** Cartesian Mpc in the supergalactic basis -> RA/Dec + radial distance. */
+export function cartesianSupergalacticToIcrs(v: Cartesian3): EquatorialCoord {
+  const s = cartesianToSpherical(v);
+  const gal = supergalacticToGalactic(s.lonDeg, s.latDeg);
+  const icrs = galacticToIcrs(gal.lDeg, gal.bDeg);
+  return { ...icrs, distanceMpc: s.radius };
+}
+
 /** Full transform bundle for inspector & spatial catalog registration. */
 export function transformEquatorialCoordinates(coord: EquatorialCoord) {
   const galactic = icrsToGalactic(coord.raDeg, coord.decDeg);
   const supergalactic = galacticToSupergalactic(galactic.lDeg, galactic.bDeg);
   const dist = coord.distanceMpc ?? 1;
   return {
+    epoch: COORDINATE_EPOCH,
+    frames: ['ICRS', 'Galactic', 'Supergalactic'] as CoordinateFrame[],
     icrs: { raDeg: coord.raDeg, decDeg: coord.decDeg, distanceMpc: coord.distanceMpc ?? null },
     galactic,
     supergalactic,

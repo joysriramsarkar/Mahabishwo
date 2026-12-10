@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Iterable, Mapping, Sequence
 
+from .coordinate_frames import transform as transform_coordinates
 from .metadata import IngestError, SourceMetadata
 
 _MISSING = {"", "na", "n/a", "nan", "none", "null", "--", "-"}
@@ -189,19 +190,27 @@ def object_record(
     dec_deg: Any = None,
     **extra: Any,
 ) -> dict[str, Any]:
-    return {
+    ra = coordinate(ra_deg, "ra_deg", 0, 360, hours=True)
+    dec = coordinate(dec_deg, "dec_deg", -90, 90)
+    distance = extra.get("distance_mpc", extra.get("distanceMpc"))
+    result: dict[str, Any] = {
         "id": object_id(metadata, suffix, mock=mock),
         "name": text(name, "name", required=True),
         "type": text(object_type, "type", required=True),
         "evidence": "MOCK" if mock else metadata.evidence,
         "confidence": metadata.confidence,
         "boundary_kind": boundary_kind,
-        "ra_deg": coordinate(ra_deg, "ra_deg", 0, 360, hours=True),
-        "dec_deg": coordinate(dec_deg, "dec_deg", -90, 90),
+        "ra_deg": ra,
+        "dec_deg": dec,
         "measurements": [],
         **source_fields(metadata, mock=mock),
         **extra,
     }
+    # Every sky position is registered in all canonical frames so the spatial
+    # store and inspectors never have to recompute (or guess) the system.
+    if ra is not None and dec is not None:
+        result["world_coordinates"] = transform_coordinates(ra, dec, distance)
+    return result
 
 
 def catalogue(
