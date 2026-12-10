@@ -1733,7 +1733,7 @@ export class InfoPanel {
       ${renderProvenanceFooter({
         evidence: 'SIM',
         evidenceLabel: 'Physics-Informed MLP সারোগেট',
-        uncertaintyNote: 'Newton+NFW হ্যালো সমীকরণে ট্রেন করা ONNX মডেল (Cosine sim ≥৯৮.৩%); Exact Newton মোডের সাথে সরাসরি তুলনাযোগ্য।',
+        uncertaintyNote: 'Newton+NFW হ্যালো সমীকরণে ট্রেন করা ONNX মডেল: held-out acceleration cosine ≈০.৯৮৩, relative L2 ≈০.০৩৬; তবে long-term orbit conservation benchmark-এ energy drift ব্যর্থ — conservation-সংবেদনশীল কাজে Exact Newton মোড ব্যবহার করুন।',
         sourceName: 'NASA M31 Merger Study',
         sourceUrl: 'https://science.nasa.gov/mission/hubble/',
       })}

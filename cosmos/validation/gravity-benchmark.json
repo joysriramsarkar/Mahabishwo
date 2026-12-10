@@ -1,0 +1,53 @@
+{
+  "model": "public/models/galaxy_gravity.onnx",
+  "backend": "onnx-cpu",
+  "accelerations": {
+    "particles": 20000,
+    "mean_cosine_similarity": 0.9828610424241667,
+    "relative_l2": 0.035777530611710406,
+    "rmse": 0.5875147300496466,
+    "max_abs_error": 21.722871780395508,
+    "r2": 0.9987198963516745
+  },
+  "analytical_orbit": {
+    "steps": 20000,
+    "completed_steps": 20000,
+    "dt": 0.01,
+    "max_relative_energy_drift": 2.1450256355685426e-08,
+    "max_relative_angular_momentum_drift": 1.3877382816359138e-08,
+    "radius_min": 14.999999780696003,
+    "radius_max": 15.000111616646223,
+    "radius_spread_fraction": 7.455730014645686e-06,
+    "final_radius": 15.0000480927531
+  },
+  "emulator_orbit": {
+    "steps": 20000,
+    "completed_steps": 15289,
+    "dt": 0.01,
+    "max_relative_energy_drift": 1140555344795.1694,
+    "max_relative_angular_momentum_drift": 42794754670.82209,
+    "radius_min": 7.224708336140724,
+    "radius_max": 10012292.081401931,
+    "radius_spread_fraction": 667485.6571129063,
+    "final_radius": 10012292.081401931
+  },
+  "antisymmetry": {
+    "analytical": 0.0,
+    "emulator": 0.326502085813136
+  },
+  "thresholds": {
+    "min_mean_cosine": 0.98,
+    "max_relative_l2": 0.15,
+    "max_energy_drift": 0.02,
+    "max_angular_drift": 0.01,
+    "max_radius_spread": 0.1,
+    "max_antisymmetry": 0.02
+  },
+  "passed": false,
+  "failures": [
+    "energy drift 1.141e+12 > 0.02",
+    "angular drift 4.279e+10 > 0.01",
+    "radius spread 667485.657 > 0.1",
+    "antisymmetry 3.265e-01 > 0.02"
+  ]
+}

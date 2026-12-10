@@ -76,7 +76,9 @@ export class GalaxyCollisionLayer implements SceneLayer {
 
   private elapsedGyr = 0;
   private stepCounter = 0;
-  private neuralCosineSim = 0.993;
+  // Held-out benchmark mean cosine (scripts/benchmark_gravity.py); the live
+  // diagnostic below refreshes this from the current frame's probe sample.
+  private neuralCosineSim = 0.983;
   private isStepping = false;
   private pendingDt = 0;
   private modelInitStarted = false;
